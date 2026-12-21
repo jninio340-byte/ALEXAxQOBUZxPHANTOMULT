@@ -1,6 +1,6 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Deux essais distincts ont été réalisés, l’écoute Qobuz sur PC et la reconnaissance de texte dans la console Amazon. Le pilotage du foyer à la voix et l’écoute sur les Phantom Ultimate restent à vérifier.
+Ce dossier accompagne l’étude de faisabilité. Le [mode PC](ALEXA-PC.md) relie les demandes saisies dans la console Amazon au lecteur Web du PC par Music Assistant. Il a été testé avec Qobuz et ne demande aucun déploiement AWS. Les sections 3 et 4 décrivent le projet distinct de déploiement à deux zones avec Lambda. Le microphone et les Phantom Ultimate restent à vérifier.
 
 **Pour écouter Qobuz dès maintenant sur les haut-parleurs du PC, commencez par l’[installation assistée sur Windows](#installation-assistée-sur-windows).** Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
 

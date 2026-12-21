@@ -21,6 +21,11 @@ secrets.yml
 studio-maison-*.json
 tests.csv
 lambda.zip
+*.dpapi
+.ask/
+ask-resources.json
+manifeste-session.json
+node_modules/
 
 # Fichiers propres à la machine
 .DS_Store

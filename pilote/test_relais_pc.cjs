@@ -1,0 +1,151 @@
+"use strict";
+
+// Exécuter avec node --test pilote/test_relais_pc.cjs et NODE_PATH vers le SDK Amazon.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const https = require("node:https");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const { createHash } = require("node:crypto");
+const { creerServeur, reduire, fileCommandes } = require("./relais_pc.js");
+
+const skill = "amzn1.ask.skill.exemple";
+const route = "a".repeat(48);
+const environnement = {
+  STUDIO_ROUTE: route, STUDIO_SKILL: skill,
+  STUDIO_PYTHON: process.execPath, STUDIO_SCRIPT: __filename
+};
+const chemin = "/alexa/" + route;
+const compte = "compte-fictif";
+
+function exemple() {
+  const application = {applicationId:skill};
+  const user = {userId:compte, accessToken:"jeton-fictif"};
+  return {
+    session:{application, user},
+    context:{System:{application, user, device:{deviceId:"appareil-fictif"}}},
+    request:{
+      type:"IntentRequest", locale:"fr-FR", requestId:"amzn1.echo-api.request.exemple",
+      timestamp:new Date().toISOString(),
+      intent:{name:"TitreSalon", slots:{recherche:{value:"Une chanson"}, autre:{value:"inattendu"}}}
+    }
+  };
+}
+
+test("La commande limitée au PC ne transmet aucun jeton ni identifiant personnel", () => {
+  const enveloppe = exemple();
+  const {demande} = reduire(enveloppe,skill);
+  assert.deepEqual(demande,{
+    compte:createHash("sha256").update(compte).digest("hex"), skill, type:"IntentRequest",
+    intent:{name:"TitreSalon",slots:{recherche:{value:"Une chanson"}}}
+  });
+  for (const type of ["LaunchRequest","SessionEndedRequest"]) {
+    enveloppe.request.type = type;
+    assert.deepEqual(reduire(enveloppe,skill).demande.intent, {slots:{}});
+  }
+});
+
+test("Refus des enveloppes incohérentes, expirées ou antidatées dans le futur", () => {
+  for (const modification of [
+    {locale:"en-US"}, {type:"AudioPlayer.PlaybackStarted"}, {requestId:""}, {requestId:11},
+    {requestId:"a".repeat(257)}, {timestamp:"date fictive"}, {timestamp:null}, {intent:{}},
+    {timestamp:new Date(Date.now()+160000).toISOString()},
+    {timestamp:new Date(Date.now()-160000).toISOString()}
+  ]) {
+    const enveloppe = exemple();
+    Object.assign(enveloppe.request, modification);
+    assert.throws(() => reduire(enveloppe, skill));
+  }
+  assert.throws(() => reduire(exemple(),"amzn1.ask.skill.autre"));
+  for (const session of [{application:{applicationId:"autre"}}, {user:{userId:"autre"}}]) {
+    assert.throws(() => reduire({...exemple(),session},skill));
+  }
+  assert.throws(() => reduire({...exemple(),context:{}},skill));
+});
+
+test("Deux arrivées simultanées et une nouvelle tentative ne jouent le titre qu’une fois", async () => {
+  const commande = reduire(exemple(),skill);
+  const reponse = {version:"1.0",response:{shouldEndSession:true}};
+  let appels = 0;
+  const envoyer = fileCommandes(async () => { appels++; return reponse; });
+  const [une,deux,autre] = await Promise.all([
+    envoyer(commande), envoyer(commande), envoyer({...commande,id:"autre"})
+  ]);
+  assert.deepEqual(une, {statut:200,reponse});
+  assert.deepEqual(deux,une);
+  assert.equal(autre.statut,503);
+  assert.deepEqual(await envoyer(commande),une);
+  const conflit = {...commande, demande:{...commande.demande,compte:"autre"}};
+  assert.equal((await envoyer(conflit)).statut,400);
+  assert.equal(appels,1);
+});
+
+test("Une réponse perdue ne provoque aucune répétition d’une commande potentiellement exécutée", async () => {
+  let appels = 0;
+  const envoyer = fileCommandes(() => { appels++; throw new Error("erreur privée"); });
+  const commande = reduire(exemple(),skill);
+  const resultat = await envoyer(commande);
+  assert.equal(resultat.statut,200);
+  assert.match(resultat.reponse.response.outputSpeech.text,/Pas de confirmation/);
+  assert.doesNotMatch(JSON.stringify(resultat), /erreur privée/);
+  assert.deepEqual(await envoyer(commande),resultat);
+  assert.equal(appels,1);
+});
+
+function requete(port, options = {}) {
+  const {url=chemin, methode="POST", corps=JSON.stringify(exemple()), entetes={}} = options;
+  return new Promise((resolve,reject) => {
+    const req = http.request({
+      host:"127.0.0.1", port, method:methode, path:url, agent:false,
+      headers:{"Content-Type":"application/json;charset=UTF-8", ...entetes}
+    }, res => {
+      let texte = "";
+      res.on("data", bloc => { texte += bloc; });
+      res.on("end", () => resolve([res.statusCode,texte]));
+    });
+    req.on("error",reject);
+    req.end(corps);
+  });
+}
+
+test("Le serveur réel rejette les requêtes non vérifiées et ne dessert aucun autre chemin", async t => {
+  const reseau = t.mock.method(https,"get",() => { throw new Error("Réseau interdit"); });
+  const precedentes = new Map(Object.keys(environnement).map(k => [k,process.env[k]]));
+  t.after(() => {
+    for (const [k,v] of precedentes) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  Object.assign(process.env,environnement,{STUDIO_ROUTE:"court"});
+  assert.throws(() => creerServeur());
+  process.env.STUDIO_ROUTE = route;
+  const serveur = creerServeur();
+  t.after(() => serveur.close());
+  serveur.listen(0,"127.0.0.1");
+  await once(serveur,"listening");
+  const {port,address} = serveur.address();
+  assert.equal(address,"127.0.0.1");
+  for (const [statut,options] of [
+    [404,{url:"/"}], [404,{url:chemin+"?test"}], [405,{methode:"GET",corps:""}],
+    [415,{entetes:{"Content-Type":"text/plain"}}], [415,{entetes:{"Content-Encoding":"gzip"}}],
+    [413,{corps:"x".repeat(65537)}], [400,{corps:"{"}], [400,{corps:Buffer.from([255])}],
+    [400,{}], [400,{entetes:{SignatureCertChainUrl:"https://example.invalid/echo.api/fictif.pem",
+                          "Signature-256":"fictif"}}]
+  ]) {
+    assert.deepEqual(await requete(port,options),[statut,""]);
+  }
+  assert.equal(reseau.mock.callCount(),0);
+});
+
+test("Le démarrage du programme annonce uniquement le port local", {timeout:5000}, async t => {
+  const enfant = spawn(process.execPath,[require.resolve("./relais_pc.js")],{
+    env:{...process.env,...environnement},stdio:["ignore","pipe","pipe"],windowsHide:true
+  });
+  t.after(() => enfant.kill());
+  const [sortie] = await once(enfant.stdout,"data");
+  assert.match(sortie.toString(),/^READY [1-9]\d{0,4}\r?\n$/);
+  const port = Number(sortie.toString().split(" ")[1]);
+  assert.deepEqual(await requete(port),[400,""]);
+});

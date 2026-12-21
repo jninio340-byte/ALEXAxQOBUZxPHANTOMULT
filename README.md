@@ -2,9 +2,15 @@
 
 Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 98 dB depuis un Echo Dot en français. Le pilote permet de demander un titre ou un artiste du catalogue Qobuz, de régler le volume et de déplacer la lecture entre deux pièces.
 
-**État du projet** — L’écoute Qobuz sur les haut-parleurs du PC a été confirmée avec Music Assistant. Le modèle français a été compilé et testé par écrit dans la console Alexa. La commande vocale de bout en bout, la liaison de compte et les essais sur Phantom restent à vérifier.
+**État du projet** — Les commandes saisies dans la console Alexa pilotent réellement Qobuz via Music Assistant sur le PC associé. Le microphone, les Echo et les Phantom restent à vérifier.
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
+
+## Écouter Qobuz depuis la console Alexa
+
+Sur un PC déjà associé, gardez le lecteur Music Assistant ouvert, sélectionnez **Cet appareil** et lancez [Lancer-Alexa-PC.cmd](Lancer-Alexa-PC.cmd). Dans **Studio Maison → Test → Development → French (FR)**, saisissez « ouvre studio maison », puis « joue au salon le titre get lucky daft punk ». En mode PC, le salon correspond au navigateur. Les transferts et la cuisine sont désactivés.
+
+La connexion de développement utilise un tunnel HTTPS temporaire de deux heures. [Arrêter le relais](Arreter-Alexa-PC.cmd) · [Première association, commandes et dépannage](ALEXA-PC.md)
 
 ## Configurer un foyer
 
@@ -18,7 +24,7 @@ Sous Windows, ouvrez [Configurer-foyer.cmd](Configurer-foyer.cmd) dans votre cop
 
 La branche commune `main` contient le pilote Alexa, le simulateur et le lanceur Windows. [Ouvrez une copie Git dans Codex](CONTRIBUTING.md#préparer-chaque-pc-une-seule-fois) pour recevoir les mises à jour. Si une tâche est encore sur une autre branche, reprenez celle indiquée par le premier PC. Le [guide de passage entre les deux PC](CONTRIBUTING.md#demandes-prêtes-à-utiliser-dans-codex) donne les messages à copier dans Codex.
 
-**Suite sans les Phantom** — Le [profileur Alexa](ALEXA.md) permet de vérifier de nouvelles phrases sans lancer de musique. Pour que la voix pilote le foyer, il restera à configurer le relais et la liaison de compte. Le relais actuel exige deux lecteurs distincts. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
+Le [profileur Alexa](ALEXA.md) permet de vérifier de nouvelles phrases sans lancer de musique. Dans l’onglet **Test**, les commandes du [relais PC](ALEXA-PC.md) ont un effet réel. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
 
 ## Écouter réellement Qobuz sous Windows
 
@@ -89,6 +95,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Console Alexa vers Qobuz sur PC | Le [relais de développement](ALEXA-PC.md) associe le compte du simulateur à un seul lecteur Web et une seule source Qobuz. Le plafond de commande est fixé à 5 %. Les lanceurs ouvrent puis ferment le tunnel et rétablissent le service d’origine. | Écoute confirmée sur le PC, commandes de titre, d’album, de pause, de reprise et de piste suivante vérifiées dans la console. Transfert refusé. Arrêt, restauration et relance vérifiés. « Stop » seul ferme maintenant le dialogue avec le relais PC. |
 | Reprise et transfert en français | Le premier modèle confondait deux demandes et en écartait deux autres. Dix exemples supplémentaires couvrent les deux pièces. L’intention intégrée de retour à l’accueil clôt la session sans commande musicale. | [Essais dans la console Amazon](ALEXA.md#résultats-du-21-décembre-2026) — 182 formulations conformes, 10 demandes de contrôle conformes après correction et 36 tests Python locaux réussis. Dans le simulateur Amazon, « stop » seul a produit une erreur de communication à deux reprises. |
 | Qobuz sur le PC | Le guide précise comment isoler le lecteur du navigateur et contrôler le format audio. | Lecture Qobuz entendue sur les haut-parleurs Windows, pause, reprise et titre suivant vérifiés. Sur le premier titre, Music Assistant indiquait du FLAC stéréo 24 bits à 88,2 kHz en entrée et 16 bits à 44,1 kHz vers le lecteur. Ces formats sont propres à cet essai. |
 | Assistant de configuration et essais physiques | Cinq étapes permettent de préparer le lecteur PC ou les deux zones, d’enregistrer un profil par foyer et d’exporter les variables Lambda. Le [guide Devialet](DEVIALET.md) décrit les mesures à relever sur place. | Parcours PC et Phantom, refus de doublons et de plafonds excessifs, export et réouverture vérifiés dans le navigateur. Aucun test matériel sur les Phantom. |
