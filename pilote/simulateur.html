@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulateur audio · Studio maison</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="enceinte" viewBox="0 0 52 66">
+      <g fill="#fff" stroke="#181c1d" stroke-width="1.25">
+        <path d="M16 54q-6 7-5 9h30q1-2-5-9z"/>
+        <path d="M26 2C14 2 3 21 3 37s10 21 23 21 23-5 23-21S38 2 26 2Z"/>
+        <ellipse cx="26" cy="33" rx="13" ry="10.6" fill="#ddd" stroke-width=".7"/>
+        <circle cx="26" cy="33" r="10.5" stroke-width=".7"/>
+        <circle cx="26" cy="33" r="7" stroke="none" fill="#242728"/>
+      </g>
+    </symbol>
+    <symbol id="note" viewBox="0 0 24 24">
+      <path d="M10 5 21 2v14a3.5 2.8 -15 1 1-1.6-2V6l-9.4 2.5V19a3.5 2.8 -15 1 1-1.8-2.2V5.5Z"/>
+    </symbol>
+    <symbol id="disque" viewBox="0 0 60 60">
+      <circle cx="30" cy="30" r="27" stroke="currentColor" stroke-width="1.1" fill="none"/>
+      <circle cx="30" cy="30" r="8"/><circle cx="30" cy="30" r="1.3" fill="var(--green)"/>
+    </symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><rect x="6" y="3" width="3.3" height="18" rx="1"/><rect x="14.7" y="3" width="3.3" height="18" rx="1"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.8 20 12 6 20.2Z"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path d="M4 4 15 12 4 20Z"/><rect x="17" y="4" width="2.4" height="16" rx="1"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap">
+      <div class="logo"><svg class="line" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 14v4m6-10v16M16 3v26m7-21v16m6-10v4"/></svg></div>
+      <strong>Studio maison</strong>
+      <span class="local">Simulation locale</span>
+      <button id="reset" aria-label="Réinitialiser les deux pièces">
+        <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.6 8.6 0 0 1 16.4-.7M20 15a8.6 8.6 0 0 1-16.4.7"/></svg>
+        <span>Réinitialiser</span>
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Simulateur audio</h1>
+    <p class="lead">Essayez les commandes en français, sans enceinte ni compte connecté.</p>
+    <form>
+      <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l1.5-4A8 8 0 0 1 2 10.5C2 5.8 6.5 2.8 12 2.8S22 6 22 10.5 17.5 18.5 12 18.5q-1.8 0-3.4-.4Z"/></svg>
+      <input id="phrase" aria-label="Commande à simuler" autocomplete="off" maxlength="240" required value="Joue au salon l’artiste Nina Simone">
+      <button class="send" type="submit">Envoyer <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+    </form>
+    <div class="examples" aria-label="Exemples de commandes">
+      <button id="album">Lancer un album</button>
+      <button id="next">Titre suivant</button>
+      <button id="transfer">Vers la cuisine</button>
+      <button id="limit">Tester la limite</button>
+    </div>
+    <div id="feedback" role="status" aria-live="polite">
+      <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><use href="#info"/></svg>
+      <span>Envoyez une commande ou choisissez un exemple.</span>
+    </div>
+    <section id="rooms" aria-label="Lecteurs simulés"></section>
+    <p class="note">Aucun son n’est diffusé. Les pistes sont fictives.</p>
+    <noscript>Activez JavaScript dans votre navigateur pour utiliser le simulateur.</noscript>
+  </main>
+
+  <template id="room">
+    <article>
+      <div class="details">
+        <div><h2></h2><span class="status"></span><p class="model"></p></div>
+        <div class="speakers" aria-hidden="true">
+          <svg viewBox="0 0 52 66"><use href="#enceinte"/></svg>
+          <svg viewBox="0 0 52 66"><use href="#enceinte"/></svg>
+        </div>
+      </div>
+      <div class="track">
+        <div class="cover"><svg aria-hidden="true"><use href="#note"/></svg></div>
+        <div class="album-info"><strong></strong><p></p></div>
+      </div>
+      <div class="controls">
+        <button data-key="prev"><svg class="reverse" aria-hidden="true"><use href="#skip"/></svg></button>
+        <button data-key="toggle"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+        <button data-key="next"><svg aria-hidden="true"><use href="#skip"/></svg></button>
+        <button data-key="stop"><svg aria-hidden="true"><use href="#stop"/></svg></button>
+      </div>
+      <div class="volume">
+        <svg class="line" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l6-6v18l-6-6H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+        <button data-key="minus">−</button>
+        <progress max="100"></progress>
+        <button data-key="plus">+</button>
+        <strong></strong>
+        <span></span>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

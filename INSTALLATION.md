@@ -1,8 +1,8 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Il faut configurer les comptes, le réseau et les lecteurs avant utilisation. Le modèle n’a pas été compilé chez Amazon. Aucun essai n’a été réalisé sur un véritable Echo, sur Qobuz ou sur les Phantom Ultimate.
+Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Le pilotage des vraies enceintes demande de configurer les comptes, le réseau et les lecteurs. Le modèle n’a pas été compilé chez Amazon. Aucun essai n’a été réalisé sur un véritable Echo, sur Qobuz ou sur les Phantom Ultimate.
 
-**Commencer par le test local de l’étape 1.** Si une enceinte ne lit pas correctement la musique depuis Music Assistant, le relais vocal ne corrigera pas ce problème. Conserver la paire stéréo dans Devialet.
+**Si vous n’avez pas encore les enceintes, commencez par le simulateur ci-dessous.** Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
 
 | Nom provisoire | Destination réseau attendue | Exemple d’entité Home Assistant |
 | --- | --- | --- |
@@ -10,6 +10,35 @@ Ce dossier accompagne l’étude de faisabilité. Il contient un modèle frança
 | Cuisine | Phantom Ultimate 98 dB seule | `media_player.cuisine_ma` |
 
 Un seul Echo Dot suffit pour désigner les deux zones s’il entend la commande. Le programme ignore la pièce du microphone. Pour d’autres noms, modifier les phrases du modèle et les libellés de réponse dans le code. Garder les identifiants internes des intentions et des variables, puis reconstruire le modèle. Les noms d’entités ci-dessus sont fictifs.
+
+## Essai sans matériel
+
+Ce mode se suffit à lui-même. Aucun achat, compte, branchement ou accès distant n’est nécessaire. Le simulateur fonctionne avec les fichiers actuels du projet. L’ancienne archive `output/echo-qobuz-phantom-pilote.zip` contient seulement le pilote initial.
+
+1. Extraire tous les fichiers du projet dans un même dossier. Vérifier la présence de `pilote/simulateur.py`. Installer [Python 3.11 ou plus récent](https://www.python.org/downloads/) si nécessaire. Les bibliothèques standard suffisent.
+2. Sous Windows, double-cliquer sur `Lancer-simulateur.cmd` ou lancer `py -3 pilote/simulateur.py` depuis la racine du dossier. Sur macOS et Linux, utiliser `python3 pilote/simulateur.py`.
+3. Laisser le terminal ouvert. Le navigateur affiche **Studio maison**. Si la page ne s’ouvre pas, copier l’adresse locale affichée dans le terminal dans le navigateur du même PC. L’adresse commence par `http://127.0.0.1:` et change à chaque démarrage.
+4. Appuyer sur **Envoyer** avec la phrase préremplie, puis essayer les commandes du tableau. Pour repartir de zéro, cliquer sur **Réinitialiser**. Pour arrêter le programme, appuyer sur **Ctrl+C** dans le terminal.
+
+| Action | Résultat simulé attendu |
+| --- | --- |
+| Joue au salon l’artiste Nina Simone | Le salon lit la première de trois pistes fictives. |
+| Titre suivant au salon | Le salon passe à la deuxième piste. |
+| Transfère la musique dans la cuisine | Le salon se tait et la cuisine reprend la deuxième piste avec son propre volume. |
+| « Pause dans la cuisine », puis « Reprends dans la cuisine » | L’état passe à « En pause », puis à « En lecture ». |
+| Baisse le son dans la cuisine | Le niveau passe de 7 à 5 %. |
+| Bouton **Tester la limite** du simulateur | Le pilote refuse la demande à 90 % et conserve le niveau précédent. Réserver cet essai aux lecteurs fictifs. |
+| « Joue au salon le titre La Bohème », puis « Transfère la musique dans la cuisine » | Le transfert est refusé. Les deux files restent indépendantes. |
+
+Pour tester les phrases oralement depuis un PC équipé d’un microphone, on peut utiliser la dictée du système dans le champ de texte puis cliquer sur **Envoyer**. Sur Windows, utiliser **Windows + H**. Cette option peut transmettre la voix au service de dictée du système et nécessiter Internet. La saisie au clavier reste locale. La dictée ne valide pas la reconnaissance d’Alexa.
+
+### Ce que vérifie la simulation
+
+Le moteur compare les phrases au fichier `fr-FR.json`, construit une requête fictive et exécute le même gestionnaire Python que le relais. Les deux lecteurs en mémoire remplacent Home Assistant. La recherche d’un titre crée une seule piste. Celle d’un artiste, d’un album ou d’une playlist en crée trois. Les changements de piste se font à la demande. Les commandes acceptées suivent les formulations du modèle et les volumes de 0 à 15 peuvent s’écrire en lettres ou en chiffres.
+
+Le serveur écoute uniquement sur cet ordinateur. Les onglets d’un même serveur partagent les mêmes deux pièces. Les données disparaissent à l’arrêt. Les réglages du vrai foyer et les mots de passe restent inutilisés. **Ne pas saisir d’identifiants.** Déployer uniquement le fichier du relais à l’étape 4. Le serveur local n’est pas destiné à être exposé sur Internet.
+
+Pour voir un scénario automatique sans navigateur ni serveur, lancer `python3 pilote/simulateur.py --demo`. L’option `--sans-navigateur` démarre le serveur et affiche son adresse sans ouvrir de fenêtre. Remplacer `python3` par `py -3` sous Windows si nécessaire.
 
 ## 1. Vérifier la musique sans Alexa ni accès entrant
 
