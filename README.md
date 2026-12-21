@@ -6,9 +6,15 @@ Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
+## Reprendre le développement sur un autre PC
+
+La branche commune `main` contient le pilote Alexa, le simulateur et le lanceur Windows. [Ouvrez une copie Git dans Codex](CONTRIBUTING.md#préparer-chaque-pc-une-seule-fois) pour recevoir les mises à jour. Si une tâche est encore sur une autre branche, reprenez celle indiquée par le premier PC. Le [guide de passage entre les deux PC](CONTRIBUTING.md#demandes-prêtes-à-utiliser-dans-codex) donne les messages à copier dans Codex.
+
+**Prochain essai sans les Phantom** — [vérifier la lecture Qobuz](INSTALLATION.md#valider-la-lecture) dans Music Assistant sur les haut-parleurs du PC. Le simulateur fonctionne indépendamment de VirtualBox. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
+
 ## Écouter réellement Qobuz sous Windows
 
-Téléchargez [le ZIP du projet avec le lanceur](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/archive/refs/heads/feat/installation-windows.zip), choisissez **Extraire tout**, puis double-cliquez sur [Installer-Studio.cmd](Installer-Studio.cmd). Le [lanceur Windows](windows/Studio-Maison.ps1) prépare VirtualBox et Home Assistant OS. Une fois le compte local créé dans le navigateur, revenez au lanceur et appuyez sur **Entrée** pour ouvrir l’assistant officiel de Music Assistant. Choisissez Qobuz, puis le lecteur Web **Cet appareil**. Votre PC peut servir de lecteur avant l’arrivée des Phantom.
+Depuis votre copie Git, double-cliquez sur [Installer-Studio.cmd](Installer-Studio.cmd). Si vous souhaitez uniquement essayer le lanceur, téléchargez [le ZIP de la branche principale](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/archive/refs/heads/main.zip) et choisissez **Extraire tout** avant de l’ouvrir. Le [lanceur Windows](windows/Studio-Maison.ps1) prépare VirtualBox et Home Assistant OS. Une fois le compte local créé dans le navigateur, revenez au lanceur et appuyez sur **Entrée** pour ouvrir l’assistant officiel de Music Assistant. Choisissez Qobuz, puis le lecteur Web **Cet appareil**. Votre PC peut servir de lecteur avant l’arrivée des Phantom.
 
 [Instructions courtes](LIRE-AVANT.txt) · [Détails et dépannage](INSTALLATION.md#installation-assistée-sur-windows)
 
@@ -75,6 +81,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Reprise sur un second PC | La branche `main` réunit le simulateur et le lanceur Windows. Une nouvelle copie récupère les deux avec le guide de reprise, sans devoir retrouver les branches précédentes. | Sous Windows, 23 tests Python, démonstration du simulateur et deux suites de simulation PowerShell réussis. L’installation de la VM et l’écoute réelle restent à valider. |
 | Installation assistée sur Windows | Le lanceur prépare une VM de 4 Go et 2 processeurs, contrôle le téléchargement de Home Assistant OS, configure le réseau en pont, ouvre le serveur puis l’assistant Music Assistant. Chaque foyer crée son compte Home Assistant et connecte son propre abonnement Qobuz. | Téléchargement et extraction du vrai VDI vérifiés. Création et reprise de VM, choix entre plusieurs réseaux, premier accueil, refus et liens testés par simulation PowerShell sous Linux. Les 23 tests Python passent. Tests Windows et lecture réelle à faire. |
 | Simulateur local | Le [moteur](pilote/simulation.py) interprète le texte, appelle le relais existant et remplace Home Assistant par deux lecteurs fictifs. Le [serveur local](pilote/simulateur.py) affiche les pièces, les pistes, le volume et les refus. Aucun réglage à déployer. | 14 tests du relais et 9 [tests du simulateur](pilote/test_simulation.py), dont les 172 formulations avec et sans invocation. Parcours vérifié sur Chromium en largeur ordinateur et mobile. |
 | Organisation pour deux PC | Le README explique le parcours d’une commande. Le guide de contribution et les consignes Codex expliquent comment passer d’un PC à l’autre sans perdre les changements en cours. | Reprendre la branche publiée et relancer les tests sur la seconde copie. |

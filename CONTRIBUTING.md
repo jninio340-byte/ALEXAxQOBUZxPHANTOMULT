@@ -4,7 +4,7 @@ GitHub conserve les fichiers envoyés par Git. Une conversation Codex, un fichie
 
 ## Préparer chaque PC une seule fois
 
-Installez Git et Python 3.11 ou plus récent. Authentifiez Git auprès de GitHub sur chaque PC pour pouvoir envoyer des changements. Un dépôt public se lit sans authentification. Vérifiez l’adresse de publication de vos commits dans les réglages GitHub si vous souhaitez utiliser votre adresse privée `noreply`.
+Installez Git et Python 3.11 ou plus récent. Ce dépôt public se lit sans connexion à GitHub. Pour publier avec `git push`, authentifiez Git sur le PC concerné. Codex peut aussi publier avec le connecteur GitHub si celui-ci a accès au dépôt en écriture. Les deux connexions sont indépendantes. Vérifiez l’adresse de publication de vos commits dans les réglages GitHub si vous souhaitez utiliser votre adresse privée `noreply`.
 
 Si Codex a déjà ouvert le dépôt, commencez directement par `git status -sb` et `git remote get-url origin`. Sinon, dans un dossier de travail local, faites une copie indépendante sur chacun des deux PC.
 
@@ -16,6 +16,20 @@ python3 -B -m unittest discover -s pilote -v
 ```
 
 Sous Windows, vous pouvez remplacer `python3` par `py -3`. Ouvrez dans Codex le dossier qui contient [AGENTS.md](AGENTS.md). Conservez le dossier Git hors de OneDrive, Dropbox ou d’un partage de fichiers synchronisé. Chaque PC a sa propre copie.
+
+## Retrouver la version commune
+
+Si vous avez déjà une copie, vérifiez `git status -sb` et `git remote get-url origin`. Si des fichiers ont changé, si des commits restent à envoyer ou si vous reprenez une branche en cours, conservez cette branche et suivez le cas 2 ci-dessous. Sur une copie propre du bon dépôt, utilisez les commandes suivantes pour retrouver `main`. Arrêtez-vous à la première erreur.
+
+```sh
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git status -sb
+git log -1 --oneline
+```
+
+Comparez l’identifiant affiché au commit transmis. Si les deux PC ont avancé séparément, examinez les historiques avant de continuer. Le serveur audio et les comptes de streaming restent indépendants de cette mise à jour.
 
 ## Cas 1 • Deux tâches en parallèle
 
@@ -69,6 +83,10 @@ Si le dépôt a été ouvert dans un environnement qui ne récupère qu’une se
 Si Git refuse la mise à jour rapide, les deux copies ont peut-être évolué. Comparez les historiques avec `git log --oneline --graph --all -15`. Préservez les deux séries de changements et résolvez les différences avant toute publication. Un envoi forcé risquerait d’effacer le travail de l’autre PC.
 
 ## Demandes prêtes à utiliser dans Codex
+
+**Pour démarrer sur le deuxième PC sans l’ancien chat**
+
+> Ouvre le dépôt https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT sur ce PC. Réutilise la copie locale si elle existe. Vérifie son état et préserve tout travail local. Lis AGENTS.md et le journal du README. Récupère main en avance rapide uniquement, indique le dernier commit et lance les tests hors ligne. Résume la prochaine étape sans installer de logiciel.
 
 **Pour reprendre une tâche**
 
