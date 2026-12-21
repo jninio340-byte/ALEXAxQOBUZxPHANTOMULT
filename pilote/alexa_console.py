@@ -180,7 +180,7 @@ def main(argv=None):
     modes.add_argument("--profiler", metavar="SKILL_ID",
                        help="envoyer un exemple par commande au profileur Amazon avec ASK CLI")
     parser.add_argument("--toutes", action="store_true",
-                        help="avec --profiler, envoyer les 172 phrases au lieu de 26")
+                        help="avec --profiler, envoyer toutes les formulations au lieu d’une par commande")
     args = parser.parse_args(argv)
     if args.toutes and args.profiler is None:
         parser.error("--toutes requiert --profiler.")

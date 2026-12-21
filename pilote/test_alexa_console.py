@@ -15,6 +15,10 @@ import alexa_console as kit
 from simulation import _reconnaitre
 
 
+NB_COMMANDES = 26
+NB_PHRASES = 182
+
+
 class TestConsole(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Accès réseau")))
@@ -34,7 +38,7 @@ class TestConsole(unittest.TestCase):
             self.assertEqual(archive.read("lambda_function.py"),
                              (kit.PILOTE / "lambda_function.py").read_bytes())
         releve = dossier / "tests.csv"
-        self.assertEqual(kit.bilan(releve), (0, [], 172))
+        self.assertEqual(kit.bilan(releve), (0, [], NB_PHRASES))
         releve.write_text("test fictif", encoding="utf-8")
         self.assertNotEqual(kit.preparer(), dossier)
         self.assertEqual(releve.read_text(encoding="utf-8"), "test fictif")
@@ -47,9 +51,10 @@ class TestConsole(unittest.TestCase):
 
     def test_chaque_phrase_et_son_parametre_en_simulation(self):
         cas = kit.corpus()
-        self.assertEqual(len(cas), 172)
-        self.assertEqual(len({ligne[0] for ligne in cas}), 172)
-        self.assertEqual({ligne[1] for ligne in cas[:26]}, set(kit.NAMES))
+        self.assertEqual(len(cas), NB_PHRASES)
+        self.assertEqual(len({ligne[0] for ligne in cas}), len(cas))
+        self.assertEqual(len(kit.NAMES), NB_COMMANDES)
+        self.assertEqual({ligne[1] for ligne in cas[:NB_COMMANDES]}, set(kit.NAMES))
         for phrase, nom, champ, valeur in cas:
             with self.subTest(phrase=phrase):
                 attente = {champ: {"name": champ, "value": valeur}} if champ else {}
@@ -74,7 +79,7 @@ class TestConsole(unittest.TestCase):
         lignes[3][-3:] = ["", "", ""]
         lignes[4][-3] = "aucune"
         fichier = self.ecrire(lignes)
-        self.assertEqual(kit.bilan(fichier), (167, [2, 3, 4, 6], 1))
+        self.assertEqual(kit.bilan(fichier), (len(lignes) - 5, [2, 3, 4, 6], 1))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(kit.main(["--bilan", str(fichier)]), 1)
 
@@ -106,7 +111,7 @@ class TestConsole(unittest.TestCase):
         self.assertEqual(kit.trouver_ask(), str(prive))
         self.execution.assert_not_called()
 
-    def test_profiler_developpement_26_ou_172_appels_simules(self):
+    def test_profiler_developpement_par_commande_ou_par_phrase(self):
         def simuler(arguments, **options):
             self.assertEqual(arguments[:-1], [self.ask.return_value, "smapi", "profile-nlu",
                                               "--skill-id", "amzn1.ask.skill.test", "--stage",
@@ -123,13 +128,13 @@ class TestConsole(unittest.TestCase):
         self.execution.side_effect = simuler
         with redirect_stdout(io.StringIO()):
             partiel = kit.profiler("amzn1.ask.skill.test")
-            self.assertEqual(self.execution.call_count, 26)
+            self.assertEqual(self.execution.call_count, NB_COMMANDES)
             self.execution.reset_mock()
             total = kit.profiler("amzn1.ask.skill.test", toutes=True)
-            self.assertEqual(self.execution.call_count, 172)
+            self.assertEqual(self.execution.call_count, NB_PHRASES)
         self.assertNotEqual(partiel, total)
-        self.assertEqual(kit.bilan(partiel), (26, [], 146))
-        self.assertEqual(kit.bilan(total), (172, [], 0))
+        self.assertEqual(kit.bilan(partiel), (NB_COMMANDES, [], NB_PHRASES - NB_COMMANDES))
+        self.assertEqual(kit.bilan(total), (NB_PHRASES, [], 0))
         self.assertNotIn("fictif", total.read_text(encoding="utf-8-sig"))
 
     def test_profiler_interruption_conserve_les_resultats_sans_journal(self):
@@ -144,7 +149,7 @@ class TestConsole(unittest.TestCase):
         self.assertIn("phrase 2", sortie.getvalue())
         self.assertNotIn("fictif", sortie.getvalue())
         chemin, = self.base.rglob("tests.csv")
-        self.assertEqual(kit.bilan(chemin), (0, [2], 171))
+        self.assertEqual(kit.bilan(chemin), (0, [2], NB_PHRASES - 1))
 
     def test_reponse_sans_choix_ou_invalide(self):
         self.assertEqual(kit.lire_reponse('{"selectedIntent":null}'), ("aucune", "", ""))

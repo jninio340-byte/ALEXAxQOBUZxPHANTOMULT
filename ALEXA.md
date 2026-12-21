@@ -1,5 +1,24 @@
 # Vérifier les commandes françaises dans la console Alexa
 
+## Résultats du 21 décembre 2026
+
+La skill de développement **Studio Maison** a été testée dans la console Amazon en français de France. Pour reprendre sur le deuxième PC avec le même compte développeur, ouvrez la skill existante. Créez une autre skill uniquement pour un déploiement distinct. N’importez pas le modèle dans une skill d’un autre projet.
+
+Le premier passage dans **Utterance Profiler** a donné 172 correspondances sur les 172 exemples générés à partir du modèle. Sur dix demandes supplémentaires, six correspondaient aux attentes. Voici les quatre écarts qui ont motivé les corrections.
+
+| Énoncé de contrôle | Intention initiale | Après correction |
+| --- | --- | --- |
+| Peux-tu mettre la musique du salon en pause | `AMAZON.FallbackIntent` | `PauseSalon` |
+| Continue la lecture dans la cuisine | `TransfererCuisine` | `ReprendreCuisine` |
+| Fais passer la musique de la cuisine au salon | `ArreterSalon` | `TransfererSalon` |
+| Je voudrais écouter au salon l’artiste Lila Orme | `AMAZON.FallbackIntent` | `ArtisteSalon`, recherche « lila orme » |
+
+Après ajout des variantes pour les deux pièces et de `AMAZON.NavigateHomeIntent`, demandé par la console, la compilation a abouti sans erreur ni avertissement. Les **182 exemples** ont donné les intentions et les paramètres attendus, dont 62 recherches, 18 volumes et 102 commandes sans paramètre. Les 172 réponses précédentes sont restées identiques. Les dix demandes de contrôle ont aussi réussi. Cinq figurent désormais mot pour mot dans le corpus testé, donc ces séries se recoupent. Cette mesure ne donne pas un taux de réussite sur des phrases libres ou au microphone.
+
+Dans **Test → Alexa Simulator**, « ouvre studio maison » a ouvert la session. Le [service de démonstration d’Amazon](https://developer.amazon.com/en-US/docs/alexa/custom-skills/create-custom-skill-from-quick-start-template.html) a renvoyé les intentions de reprise, transfert, pause, artiste, volume et arrêt ciblé en cuisine. Le profileur identifie « stop » seul comme `AMAZON.StopIntent`, mais le simulateur a signalé deux erreurs de communication sur deux essais. « Quitte » n’a donné aucune intention dans le profileur. Pour arrêter la musique, nommez la pièce. Refaire le test de fermeture après raccordement du relais.
+
+Les essais ont utilisé du texte. Le mode **Test** a ensuite été remis sur **Off**. Le service de démonstration n’est pas relié au foyer. Aucun relais AWS ni accès distant n’a été déployé pour ces essais.
+
 ## Préparer le kit sur le PC
 
 À la racine du dépôt, lancez cette commande avec Python 3.11 ou plus récent. Sous macOS ou Linux, remplacez `py -3` par `python3`.
@@ -15,7 +34,7 @@ Le programme affiche le chemin d’un nouveau dossier sous `%LOCALAPPDATA%\Studi
 1. Dans la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask), créez une skill **Custom**, en **French (FR)**, avec **Provision your own**. Utilisez une skill de développement dédiée pour préserver les réglages des autres foyers.
 2. Dans **Build → Custom → JSON Editor**, collez le contenu de `fr-FR.json`. Enregistrez avec **Save**, lancez **Build skill** ou **Build Model** puis attendez la fin de la compilation. [Guide Amazon du modèle d’interaction](https://developer.amazon.com/en-US/docs/alexa/custom-skills/create-the-interaction-model-for-your-skill.html).
 3. Ouvrez **Build → Evaluate Model → Utterance Profiler**. Selon le [guide Amazon du profileur](https://developer.amazon.com/en-US/docs/alexa/custom-skills/test-utterances-and-improve-your-interaction-model.html), ce test interprète le texte sans appeler le service de la skill. Il peut donc être effectué avant la création de la fonction Lambda et avant la liaison du compte Home Assistant.
-4. Ouvrez `tests.csv` en UTF-8 avec le séparateur point-virgule. Les 26 premières phrases couvrent chacune une commande. Les suivantes complètent les 172 formulations du modèle. Copiez une phrase à la fois, sans « Alexa » ni « studio maison », puis cliquez sur **Submit**.
+4. Ouvrez `tests.csv` en UTF-8 avec le séparateur point-virgule. Les 26 premières phrases couvrent chacune une commande. Les suivantes complètent les 182 formulations du modèle. Copiez une phrase à la fois, sans « Alexa » ni « studio maison », puis cliquez sur **Submit**.
 
 | Phrase à coller | Intention attendue | Champ | Valeur |
 | --- | --- | --- | --- |
@@ -54,9 +73,9 @@ Une fois le profil configuré, exécutez le test depuis la racine du dépôt.
 py -3 -B pilote/alexa_console.py --profiler amzn1.ask.skill.EXEMPLE
 ```
 
-Cette commande envoie à Amazon les 26 premières phrases fictives du modèle local, soit une par commande. Pour tester les 172 phrases, ajoutez `--toutes` à la commande. Cette seconde exécution reprend les essais depuis le début. Les commandes de préparation et de bilan sans `--profiler` restent hors ligne.
+Cette commande envoie à Amazon les 26 premières phrases fictives du modèle local, soit une par commande. Pour tester les 182 phrases, ajoutez `--toutes` à la commande. Cette seconde exécution reprend les essais depuis le début. Les commandes de préparation et de bilan sans `--profiler` restent hors ligne.
 
-Chaque exécution crée un nouveau `tests.csv` hors du dépôt. Le script relève uniquement l’intention sélectionnée, le champ et sa valeur. En cas d’erreur d’ASK CLI ou de réponse inexploitable, il cesse les envois et conserve les observations déjà obtenues. En cas de limitation du service, attendez avant de relancer. Avec `--profiler`, le code de sortie concerne la série demandée. Pour les 26 premières phrases conformes, il vaut `0` et le compte rendu indique encore 146 phrases sans observation. Le bilan séparé avec `--bilan` vérifie toujours la totalité du corpus.
+Chaque exécution crée un nouveau `tests.csv` hors du dépôt. Le script relève uniquement l’intention sélectionnée, le champ et sa valeur. En cas d’erreur d’ASK CLI ou de réponse inexploitable, il cesse les envois et conserve les observations déjà obtenues. En cas de limitation du service, attendez avant de relancer. Avec `--profiler`, le code de sortie concerne la série demandée. Pour les 26 premières phrases conformes, il vaut `0` et le compte rendu indique encore 156 phrases sans observation. Le bilan séparé avec `--bilan` vérifie toujours la totalité du corpus.
 
 ## Passer aux essais vocaux
 

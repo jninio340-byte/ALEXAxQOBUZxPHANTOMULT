@@ -157,7 +157,7 @@ def lambda_handler(event, context):
         name = intent.get("name")
         if kind != "IntentRequest":
             return reply("Demande non reconnue.")
-        if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent"):
+        if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
             return reply("À bientôt.")
         if name not in NAMES:
             return reply(HELP, keep_open=True)

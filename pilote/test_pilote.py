@@ -36,7 +36,7 @@ class Modele(unittest.TestCase):
         modele = json.loads(fichier.read_text(encoding="utf-8"))["interactionModel"]["languageModel"]
         self.assertEqual(modele["invocationName"], "studio maison")
         noms = {a + z for a in ACTIONS for z in LECTEURS}
-        integrees = {"AMAZON." + n + "Intent" for n in ("Stop", "Cancel", "Help", "Fallback")}
+        integrees = {"AMAZON." + n + "Intent" for n in ("Stop", "Cancel", "Help", "Fallback", "NavigateHome")}
         intentions = {i["name"]: i for i in modele["intents"]}
         self.assertEqual(len(intentions), len(modele["intents"]))
         self.assertEqual(set(intentions), noms | integrees)
@@ -230,7 +230,7 @@ class Pilote(unittest.TestCase):
     def test_dialogue_sans_contact_avec_le_foyer(self):
         for nom in ("AMAZON.HelpIntent", "AMAZON.FallbackIntent", "PauseBureau"):
             self.assertFalse(self.invoquer(nom)["shouldEndSession"])
-        for nom in ("AMAZON.StopIntent", "AMAZON.CancelIntent"):
+        for nom in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
             self.verifier("À bientôt", nom)
         self.assertIn("reprompt", self.invoquer("", type_requete="LaunchRequest"))
         self.assertEqual(self.invoquer("", type_requete="SessionEndedRequest"), {})

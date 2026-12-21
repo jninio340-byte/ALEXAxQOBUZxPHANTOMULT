@@ -55,6 +55,8 @@ def _reconnaitre(phrase):
     """Reconnaissance déterministe. Seuls les mots de commande sont normalisés."""
     texte = " ".join(phrase.strip(" «»").split()).rstrip(".!?…")
     commande = _PREFIXE.sub("", texte, count=1)
+    # La console Alexa transcrit « peux-tu » en deux mots en début de demande.
+    commande = re.sub(r"^peux tu ", "peux-tu ", commande, flags=re.I)
     if not commande and _INVOCATION.casefold() in texte.casefold():
         return "LaunchRequest", {}
     mots = commande.split()

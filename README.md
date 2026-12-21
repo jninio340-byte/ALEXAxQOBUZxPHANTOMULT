@@ -2,7 +2,7 @@
 
 Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 98 dB depuis un Echo Dot en français. Le pilote permet de demander un titre ou un artiste du catalogue Qobuz, de régler le volume et de déplacer la lecture entre deux pièces.
 
-**État du projet** — Le simulateur fonctionne sans compte. Home Assistant OS et le serveur Music Assistant ont démarré sous Windows. L’écoute Qobuz, la reconnaissance chez Amazon et les essais sur Phantom nécessitent encore une validation séparée.
+**État du projet** — L’écoute Qobuz sur les haut-parleurs du PC a été confirmée avec Music Assistant. Le modèle français a été compilé et testé par écrit dans la console Alexa. La commande vocale de bout en bout, la liaison de compte et les essais sur Phantom restent à vérifier.
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
@@ -18,7 +18,7 @@ Sous Windows, ouvrez [Configurer-foyer.cmd](Configurer-foyer.cmd) dans votre cop
 
 La branche commune `main` contient le pilote Alexa, le simulateur et le lanceur Windows. [Ouvrez une copie Git dans Codex](CONTRIBUTING.md#préparer-chaque-pc-une-seule-fois) pour recevoir les mises à jour. Si une tâche est encore sur une autre branche, reprenez celle indiquée par le premier PC. Le [guide de passage entre les deux PC](CONTRIBUTING.md#demandes-prêtes-à-utiliser-dans-codex) donne les messages à copier dans Codex.
 
-**Prochain essai sans les Phantom** — [vérifier la lecture Qobuz](INSTALLATION.md#valider-la-lecture) dans Music Assistant sur les haut-parleurs du PC. Le simulateur fonctionne indépendamment de VirtualBox. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
+**Suite sans les Phantom** — Le [profileur Alexa](ALEXA.md) permet de vérifier de nouvelles phrases sans lancer de musique. Pour que la voix pilote le foyer, il restera à configurer le relais et la liaison de compte. Le relais actuel exige deux lecteurs distincts. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
 
 ## Écouter réellement Qobuz sous Windows
 
@@ -53,7 +53,7 @@ Le simulateur exécute la fonction de commande du projet sur votre ordinateur. I
 | Cuisine | Une 98 dB indépendante | « Baisse le son dans la cuisine. » |
 | Du salon vers la cuisine | Une file en lecture et une destination libre | « Transfère la musique dans la cuisine. » |
 
-Le modèle contient **26 commandes musicales et 172 formulations**. La pièce vient de la phrase. Un seul Echo suffit si vous êtes à portée de son microphone. Le [guide d’installation](INSTALLATION.md) donne les autres phrases et les variables à adapter.
+Le modèle contient **26 commandes musicales et 182 formulations**. La pièce vient de la phrase. Un seul Echo suffit si vous êtes à portée de son microphone. Le [guide d’installation](INSTALLATION.md) donne les autres phrases et les variables à adapter.
 
 ### Que se passe-t-il quand on change de pièce ?
 
@@ -89,6 +89,8 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Reprise et transfert en français | Le premier modèle confondait deux demandes et en écartait deux autres. Dix exemples supplémentaires couvrent les deux pièces. L’intention intégrée de retour à l’accueil clôt la session sans commande musicale. | [Essais dans la console Amazon](ALEXA.md#résultats-du-21-décembre-2026) — 182 formulations conformes, 10 demandes de contrôle conformes après correction et 36 tests Python locaux réussis. Dans le simulateur Amazon, « stop » seul a produit une erreur de communication à deux reprises. |
+| Qobuz sur le PC | Le guide précise comment isoler le lecteur du navigateur et contrôler le format audio. | Lecture Qobuz entendue sur les haut-parleurs Windows, pause, reprise et titre suivant vérifiés. Sur le premier titre, Music Assistant indiquait du FLAC stéréo 24 bits à 88,2 kHz en entrée et 16 bits à 44,1 kHz vers le lecteur. Ces formats sont propres à cet essai. |
 | Assistant de configuration et essais physiques | Cinq étapes permettent de préparer le lecteur PC ou les deux zones, d’enregistrer un profil par foyer et d’exporter les variables Lambda. Le [guide Devialet](DEVIALET.md) décrit les mesures à relever sur place. | Parcours PC et Phantom, refus de doublons et de plafonds excessifs, export et réouverture vérifiés dans le navigateur. Aucun test matériel sur les Phantom. |
 | Tests français pour Alexa | Le [kit de test](ALEXA.md) produit le modèle, la fonction Lambda et un relevé de 172 phrases. Le mode en ligne permet d’interroger le profileur de développement pour 26 ou 172 phrases. | 35 tests Python locaux au total, dont des réponses Amazon simulées. La compilation, les résultats du profileur Amazon et le microphone restent à vérifier séparément. |
 | Installation sur Windows | Le lanceur signale un service VirtualBox désactivé avant la création de la VM. Le guide explique comment reprendre une installation existante. | Diagnostic Windows et deux suites PowerShell réussis. Démarrage réel de Home Assistant OS 18.4 et de Music Assistant 2.11.1 vérifié. Le serveur seul ne confirme aucune écoute. |

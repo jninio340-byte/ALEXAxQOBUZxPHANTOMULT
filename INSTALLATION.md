@@ -1,6 +1,6 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Le pilotage des vraies enceintes demande de configurer les comptes, le réseau et les lecteurs. Le modèle n’a pas été compilé chez Amazon. Aucun essai n’a été réalisé sur un véritable Echo, sur Qobuz ou sur les Phantom Ultimate.
+Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Deux essais distincts ont été réalisés, l’écoute Qobuz sur PC et la reconnaissance de texte dans la console Amazon. Le pilotage du foyer à la voix et l’écoute sur les Phantom Ultimate restent à vérifier.
 
 **Pour écouter Qobuz dès maintenant sur les haut-parleurs du PC, commencez par l’[installation assistée sur Windows](#installation-assistée-sur-windows).** Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
 
@@ -42,7 +42,11 @@ Cette étape installe le serveur et permet un essai d’écoute réelle. Elle es
 
 ### Valider la lecture
 
+Dans le sélecteur de lecteurs, vérifiez que la barre du bas affiche **Cet appareil** (*This device*). Si une TV est sélectionnée automatiquement, changez de lecteur avant de démarrer. Sur une installation neuve, le volume du lecteur Web peut être à 100 %. Baissez-le d’abord. Dans l’interface anglaise, choisissez **Play on this device → Enable**. Gardez cet onglet ouvert sur le PC qui doit diffuser le son.
+
 Réglez Windows à faible volume. Recherchez un album absent des favoris, vérifiez la source Qobuz puis testez Lecture, Pause, Reprendre et Titre suivant. Si le compteur avance en silence, vérifiez le lecteur, le mélangeur Windows et l’onglet du navigateur. Si la lecture ne démarre pas, ajoutez temporairement Radio Browser et écoutez une station sur le même lecteur. Si la radio fonctionne, vérifiez l’abonnement et la connexion Qobuz.
+
+Cliquez sur l’indicateur de qualité du titre en cours pour comparer la source, les traitements et la sortie. Un flux Qobuz haute résolution peut être rééchantillonné avant le navigateur. Les informations affichées ne mesurent pas la sortie analogique du PC.
 
 Le menu **2** ouvre l’application déjà installée, **3** ses sources, **4** le réglage de l’appareil et **5** les intégrations Home Assistant. Les liens directs peuvent varier selon les versions. Vous pouvez toujours passer par la barre latérale de Home Assistant. **Q** quitte le lanceur. Pour arrêter la VM, utilisez le menu d’arrêt de Home Assistant. Le prochain lancement reprend la machine existante. Pour une installation interrompue en cours de création, le lanceur s’arrête si les marqueurs d’identité et de configuration manquent. N’effacez pas le disque pour contourner ce contrôle.
 
@@ -142,7 +146,7 @@ Une skill est une extension vocale d’Alexa. La voie proposée suit la [configu
 
 ## 4. Créer la skill personnelle en français
 
-1. Ouvrir la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask) avec le **compte Amazon des Echo du foyer**. Créer une skill **Custom**, langue **French (FR)**, hébergement **Provision your own**. Relever le Skill ID. Vérifier que l’Echo utilise le français de France.
+1. Ouvrir la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask) avec le **compte Amazon des Echo du foyer**. Pour reprendre le projet sur le même compte, sélectionner **Studio Maison**. Pour un autre foyer, créer une skill **Custom**, langue **French (FR)**, hébergement **Provision your own**. Relever le Skill ID. Vérifier que l’Echo utilise le français de France.
 2. Dans **Interaction Model → JSON Editor**, coller `pilote/fr-FR.json`. Enregistrer et compiler. Le nom d’invocation proposé est « studio maison ». Si la console en refuse le nom, le modifier et adapter les phrases d’essai. Garder les autres identifiants exactement tels quels.
 3. Dans AWS, créer une fonction Lambda Python récente en région **Europe (Irlande)**, avec le rôle d’exécution minimal. Remplacer le fichier `lambda_function.py` par celui du dossier `pilote`. Conserver le gestionnaire `lambda_function.lambda_handler`. Régler le délai à environ 7 secondes. Ajouter **uniquement** le déclencheur Alexa Skills Kit limité à ce Skill ID. Laisser désactivée toute URL publique de fonction. Ne pas enregistrer les événements complets dans les journaux.
 4. Renseigner les variables d’environnement ci-dessous et déployer la fonction. Dans **Endpoint** de la skill, sélectionner AWS Lambda et renseigner l’ARN de cette fonction pour la région par défaut et l’Europe si nécessaire.

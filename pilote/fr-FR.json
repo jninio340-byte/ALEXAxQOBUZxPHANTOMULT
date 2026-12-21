@@ -20,6 +20,10 @@
           "samples": []
         },
         {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
           "name": "TitreSalon",
           "slots": [
             {
@@ -54,7 +58,8 @@
             "lancer au salon l'artiste {recherche}",
             "lance au salon l'artiste {recherche}",
             "mettre au salon de la musique de {recherche}",
-            "mets au salon de la musique de {recherche}"
+            "mets au salon de la musique de {recherche}",
+            "je voudrais écouter au salon l'artiste {recherche}"
           ]
         },
         {
@@ -142,7 +147,8 @@
             "mets la musique en pause au salon",
             "mettre en pause au salon",
             "mets en pause au salon",
-            "pause au salon"
+            "pause au salon",
+            "peux-tu mettre la musique du salon en pause"
           ]
         },
         {
@@ -153,7 +159,8 @@
             "reprendre la lecture au salon",
             "reprends la lecture au salon",
             "reprendre au salon",
-            "reprends au salon"
+            "reprends au salon",
+            "continue la lecture au salon"
           ]
         },
         {
@@ -197,7 +204,9 @@
             "déplacer la musique au salon",
             "déplace la musique au salon",
             "transférer la lecture au salon",
-            "transfère la lecture au salon"
+            "transfère la lecture au salon",
+            "fais passer la musique de la cuisine au salon",
+            "transfère la musique de la cuisine vers le salon"
           ]
         },
         {
@@ -235,7 +244,8 @@
             "lancer dans la cuisine l'artiste {recherche}",
             "lance dans la cuisine l'artiste {recherche}",
             "mettre dans la cuisine de la musique de {recherche}",
-            "mets dans la cuisine de la musique de {recherche}"
+            "mets dans la cuisine de la musique de {recherche}",
+            "je voudrais écouter dans la cuisine l'artiste {recherche}"
           ]
         },
         {
@@ -323,7 +333,8 @@
             "mets la musique en pause dans la cuisine",
             "mettre en pause dans la cuisine",
             "mets en pause dans la cuisine",
-            "pause dans la cuisine"
+            "pause dans la cuisine",
+            "peux-tu mettre la musique de la cuisine en pause"
           ]
         },
         {
@@ -334,7 +345,8 @@
             "reprendre la lecture dans la cuisine",
             "reprends la lecture dans la cuisine",
             "reprendre dans la cuisine",
-            "reprends dans la cuisine"
+            "reprends dans la cuisine",
+            "continue la lecture dans la cuisine"
           ]
         },
         {
@@ -378,7 +390,9 @@
             "déplacer la musique dans la cuisine",
             "déplace la musique dans la cuisine",
             "transférer la lecture dans la cuisine",
-            "transfère la lecture dans la cuisine"
+            "transfère la lecture dans la cuisine",
+            "fais passer la musique du salon dans la cuisine",
+            "transfère la musique du salon vers la cuisine"
           ]
         }
       ],
