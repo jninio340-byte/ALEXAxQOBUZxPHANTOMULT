@@ -2,7 +2,7 @@
 
 Ce dossier accompagne l’étude de faisabilité. Il contient un modèle français pour Alexa et un relais Python pour AWS Lambda. Le pilotage des vraies enceintes demande de configurer les comptes, le réseau et les lecteurs. Le modèle n’a pas été compilé chez Amazon. Aucun essai n’a été réalisé sur un véritable Echo, sur Qobuz ou sur les Phantom Ultimate.
 
-**Si vous n’avez pas encore les enceintes, commencez par le simulateur ci-dessous.** Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
+**Pour écouter Qobuz dès maintenant sur les haut-parleurs du PC, commencez par l’[installation assistée sur Windows](#installation-assistée-sur-windows).** Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
 
 | Nom provisoire | Destination réseau attendue | Exemple d’entité Home Assistant |
 | --- | --- | --- |
@@ -10,6 +10,39 @@ Ce dossier accompagne l’étude de faisabilité. Il contient un modèle frança
 | Cuisine | Phantom Ultimate 98 dB seule | `media_player.cuisine_ma` |
 
 Un seul Echo Dot suffit pour désigner les deux zones s’il entend la commande. Le programme ignore la pièce du microphone. Pour d’autres noms, modifier les phrases du modèle et les libellés de réponse dans le code. Garder les identifiants internes des intentions et des variables, puis reconstruire le modèle. Les noms d’entités ci-dessus sont fictifs.
+
+## Installation assistée sur Windows
+
+Cette étape installe le serveur et permet un essai d’écoute réelle. Elle est indépendante du développement de la skill Alexa, du simulateur et des services AWS. Le [mode d’emploi court](LIRE-AVANT.txt) décrit les manipulations dans le navigateur.
+
+### Avant de lancer
+
+- Windows 10 ou 11 x64 sur processeur Intel ou AMD, virtualisation activée, au moins 8 Go de RAM pour ce profil. Le kit affecte 4 Go et 2 processeurs virtuels à Home Assistant OS. Comptez au moins 8 Go libres au départ, idéalement 35 Go ou plus à terme pour le disque dynamique.
+- Utilisez un réseau domestique de confiance. La machine virtuelle obtient sa propre adresse par DHCP sur ce réseau. Le serveur est accessible aux appareils de ce réseau. Créez immédiatement le compte propriétaire. N’activez pas l’accès distant pour ce test. Si Windows 10 ne reçoit plus de correctifs de sécurité, privilégiez un système maintenu pour une installation permanente.
+- Le PC peut perdre le réseau quelques secondes pendant l’installation des pilotes VirtualBox. Enregistrez le travail en cours. Si vous avez déjà une installation Home Assistant que vous souhaitez conserver, ajoutez-y directement Music Assistant. Le kit crée une autre machine isolée et ne migre pas vos données.
+
+### Un lancement, puis la configuration des comptes
+
+1. Dans le dossier extrait, lancez [Installer-Studio.cmd](Installer-Studio.cmd) depuis votre session habituelle. Le [script PowerShell](windows/Studio-Maison.ps1) est prévu pour Windows PowerShell 5.1 x64. Il vérifie les ressources et utilise VirtualBox 7.x, ou propose son installation via WinGet. Sans WinGet, il utilise le paquet Oracle de secours dont il vérifie l’empreinte et la signature. Acceptez les demandes Windows uniquement pour les logiciels attendus. Après un redémarrage demandé par Windows, relancez le même fichier.
+2. Le kit associe une carte physique active à son pont VirtualBox. S’il en trouve plusieurs, choisissez celle de votre réseau domestique. Il télécharge [Home Assistant OS 18.4 x64 pour VirtualBox](https://github.com/home-assistant/operating-system/releases/tag/18.4), vérifie l’empreinte SHA-256 du ZIP avant extraction et clone le disque pour la VM. Il active EFI et le contrôleur SATA. Conservez le dossier `%LOCALAPPDATA%\StudioMaison` hors du dépôt. Le script ne remplace ni une machine homonyme ni un disque existant.
+3. La VM démarre dans la fenêtre VirtualBox. Le kit recherche l’adresse privée correspondant à sa carte réseau, puis reconnaît l’accueil de Home Assistant via le point d’accès public local `/api/onboarding` ou la page principale sur le port 80 ou 8123. Si nécessaire, recopiez l’IPv4 affichée dans la console de **StudioMaison-HA**. La préparation initiale peut durer 20 minutes. Si l’adresse manque, vérifiez le pont et le DHCP. Essayez [homeassistant.local](http://homeassistant.local/) ou [le port 8123](http://homeassistant.local:8123/) en vérifiant que c’est bien la nouvelle machine.
+4. Dans le navigateur, créez le propriétaire de Home Assistant et terminez l’accueil. **Attendez de voir le tableau de bord**, puis revenez dans la fenêtre du lanceur et appuyez sur Entrée. La page d’ajout de l’[intégration Music Assistant](https://www.home-assistant.io/integrations/music_assistant/) permet d’installer et de démarrer l’application officielle. Laissez cette option cochée, validez et terminez la configuration dans le nouvel onglet. Si le lien ne fonctionne pas, suivez **Paramètres → Appareils et services → Ajouter une intégration → Music Assistant**. Certains menus varient selon la version.
+5. Ouvrez **L’expérience complète de Music Assistant**. Dans **Paramètres → Musique → Ajouter une source musicale → Qobuz**, saisissez le compte de streaming uniquement dans l’interface de Music Assistant. Le [fournisseur Qobuz](https://music-assistant.io/music-providers/qobuz/) est communautaire et non officiel. Vérifiez le partage de la source si d’autres utilisateurs accèdent à cette installation. Attendez la synchronisation initiale.
+6. Sur le PC qui doit diffuser le son, choisissez **Lecteurs → Lire sur cet appareil → Activer**, puis **Cet appareil**. Sinon, dans **Paramètres → Profil → Cet appareil → Lecteur Web**, activez le [lecteur intégré Sendspin](https://music-assistant.io/player-support/sendspin/#the-web-player). Le navigateur utilise la sortie audio de Windows. Aucune carte son virtuelle supplémentaire n’est requise. Laissez cet onglet ouvert.
+
+### Valider la lecture
+
+Réglez Windows à faible volume. Recherchez un album absent des favoris, vérifiez la source Qobuz puis testez Lecture, Pause, Reprendre et Titre suivant. Si le compteur avance en silence, vérifiez le lecteur, le mélangeur Windows et l’onglet du navigateur. Si la lecture ne démarre pas, ajoutez temporairement Radio Browser et écoutez une station sur le même lecteur. Si la radio fonctionne, vérifiez l’abonnement et la connexion Qobuz.
+
+Le menu **2** ouvre l’application déjà installée, **3** ses sources, **4** le réglage de l’appareil et **5** les intégrations Home Assistant. Les liens directs peuvent varier selon les versions. Vous pouvez toujours passer par la barre latérale de Home Assistant. **Q** quitte le lanceur. Pour arrêter la VM, utilisez le menu d’arrêt de Home Assistant. Le prochain lancement reprend la machine existante. Pour une installation interrompue en cours de création, le lanceur s’arrête si les marqueurs d’identité et de configuration manquent. N’effacez pas le disque pour contourner ce contrôle.
+
+### Vérifications techniques
+
+Le contrôle local `powershell.exe -NoProfile -File .\windows\Studio-Maison.ps1 -Diagnostic` ne démarre pas la VM. Le script du projet est non signé. Windows peut marquer les fichiers extraits comme provenant d’Internet. Si Windows bloque le script, vérifiez sa provenance et les règles de votre PC. Sur votre propre PC, après vérification des sources, vous pouvez ouvrir **Propriétés** du ZIP téléchargé, choisir **Débloquer** si proposé et extraire à nouveau le dossier avant de lancer le kit. Sur un PC géré, respectez la politique de votre organisation. L’[installation manuelle officielle](https://www.home-assistant.io/installation/windows/) est aussi possible. Le lanceur utilise une politique RemoteSigned limitée à son processus et ne modifie pas la configuration permanente.
+
+- [Image HAOS x64](https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.vdi.zip) de cette version du kit, SHA-256 `e46c3b9bcf437ff56e5905b29e92ebaef4a50dac376eb8d919c29fbcea33b7be`. Les mises à jour ultérieures se font dans Home Assistant. Le manifeste stable distingue les versions pour machines virtuelles et pour Raspberry Pi.
+- [VirtualBox de secours](https://github.com/microsoft/winget-pkgs/blob/master/manifests/o/Oracle/VirtualBox/7.2.24/Oracle.VirtualBox.installer.yaml) pour les machines sans WinGet. Si besoin, installez le [redistribuable Microsoft Visual C++ x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+- Les scénarios `windows/Tests-Machine.ps1` et `windows/Tests-Connexion.ps1` simulent les opérations avec des données fictives. Ils sont exécutables avec PowerShell sans module externe. Ils ne démarrent pas VirtualBox et ne se connectent à aucun compte.
 
 ## Essai sans matériel
 

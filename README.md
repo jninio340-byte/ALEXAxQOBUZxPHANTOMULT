@@ -6,6 +6,14 @@ Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
+## Écouter réellement Qobuz sous Windows
+
+Téléchargez [le ZIP du projet avec le lanceur](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/archive/refs/heads/feat/installation-windows.zip), choisissez **Extraire tout**, puis double-cliquez sur [Installer-Studio.cmd](Installer-Studio.cmd). Le [lanceur Windows](windows/Studio-Maison.ps1) prépare VirtualBox et Home Assistant OS. Une fois le compte local créé dans le navigateur, revenez au lanceur et appuyez sur **Entrée** pour ouvrir l’assistant officiel de Music Assistant. Choisissez Qobuz, puis le lecteur Web **Cet appareil**. Votre PC peut servir de lecteur avant l’arrivée des Phantom.
+
+[Instructions courtes](LIRE-AVANT.txt) · [Détails et dépannage](INSTALLATION.md#installation-assistée-sur-windows)
+
+Le lancement requiert un PC Windows x64 compatible, Internet pour les téléchargements et le streaming, ainsi qu’un abonnement Qobuz actif. Les autorisations Windows, la création du compte local et la connexion à Qobuz se font sur le PC. Les essais de cette installation sur Windows et sur le compte réel restent à réaliser.
+
 ## Essayer sans matériel
 
 Sur un PC équipé de [Python 3.11 ou plus récent](https://www.python.org/downloads/), ouvrez le dossier du projet. Sous Windows, double-cliquez sur **Lancer-simulateur.cmd** après avoir extrait le ZIP. Vous pouvez aussi lancer le programme dans un terminal.
@@ -43,7 +51,7 @@ Le pilote refuse un transfert vers une pièce occupée et un démarrage si le vo
 
 - **Une fois les enceintes disponibles**, suivez d’abord [l’étape 1 du guide](INSTALLATION.md). Vérifiez la lecture, le volume, la veille et le transfert dans les deux sens avant de configurer Alexa ou d’acheter un ordinateur.
 - **Pour modifier le projet**, clonez le dépôt sur chaque PC et suivez le [guide de travail avec deux sessions Codex](CONTRIBUTING.md). Chaque tâche a sa propre branche. Les deux sessions peuvent lire les mêmes [consignes du projet](AGENTS.md).
-- **Pour consulter le pilote initial hors Git**, téléchargez [l’archive du pilote initial](output/echo-qobuz-phantom-pilote.zip). Son fichier `README.md` est le guide d’installation. Cette archive historique ne contient pas le simulateur. Pour obtenir tous les fichiers actuels, utilisez **Code → Download ZIP** sur la branche du simulateur. Le code courant se trouve dans [pilote/](pilote/).
+- **Pour consulter le pilote initial hors Git**, téléchargez [l’archive du pilote initial](output/echo-qobuz-phantom-pilote.zip). Son fichier `README.md` est le guide d’installation. Cette archive historique ne contient pas le simulateur. Pour obtenir tous les fichiers actuels, utilisez **Code → Download ZIP** sur la branche souhaitée. Le code courant se trouve dans [pilote/](pilote/).
 
 ### Tester sans compte ni enceinte
 
@@ -67,6 +75,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Installation assistée sur Windows | Le lanceur prépare une VM de 4 Go et 2 processeurs, contrôle le téléchargement de Home Assistant OS, configure le réseau en pont, ouvre le serveur puis l’assistant Music Assistant. Chaque foyer crée son compte Home Assistant et connecte son propre abonnement Qobuz. | Téléchargement et extraction du vrai VDI vérifiés. Création et reprise de VM, choix entre plusieurs réseaux, premier accueil, refus et liens testés par simulation PowerShell sous Linux. Les 23 tests Python passent. Tests Windows et lecture réelle à faire. |
 | Simulateur local | Le [moteur](pilote/simulation.py) interprète le texte, appelle le relais existant et remplace Home Assistant par deux lecteurs fictifs. Le [serveur local](pilote/simulateur.py) affiche les pièces, les pistes, le volume et les refus. Aucun réglage à déployer. | 14 tests du relais et 9 [tests du simulateur](pilote/test_simulation.py), dont les 172 formulations avec et sans invocation. Parcours vérifié sur Chromium en largeur ordinateur et mobile. |
 | Organisation pour deux PC | Le README explique le parcours d’une commande. Le guide de contribution et les consignes Codex expliquent comment passer d’un PC à l’autre sans perdre les changements en cours. | Reprendre la branche publiée et relancer les tests sur la seconde copie. |
 | [Pilote initial](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/commit/2e86e1d84f37f648ec0da3d574975779f945b0c0) · Voix | Le modèle français distingue quatre recherches, le volume, le contrôle des pistes et le transfert dans deux pièces. | Correspondance des 26 commandes avec le relais, vérifiée hors ligne. |

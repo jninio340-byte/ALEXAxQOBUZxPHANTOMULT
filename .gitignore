@@ -22,3 +22,11 @@ secrets.yml
 # Fichiers propres à la machine
 .DS_Store
 Thumbs.db
+
+# Disques et réglages locaux de VirtualBox
+*.vdi
+*.vdi.zip
+*.vbox
+*.vbox-prev
+*.sav
+*.part

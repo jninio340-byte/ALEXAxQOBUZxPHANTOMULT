@@ -1,0 +1,66 @@
+﻿STUDIO MAISON   /   Écouter Qobuz sur ce PC Windows 10 ou 11 x64
+
+1. Extrayez tout le ZIP, puis ouvrez Installer-Studio.cmd par double-clic.
+   Utilisez votre session habituelle et votre réseau privé de confiance.
+   Gardez les fenêtres du lanceur et de VirtualBox ouvertes.
+   Le premier téléchargement fait environ 560 Mo, en plus de VirtualBox
+   et des applications. Un premier démarrage peut prendre 20 minutes.
+
+2. Si VirtualBox manque, Windows peut vous demander de valider son installation
+   et celle du composant Microsoft Visual C++. Le réseau peut être brièvement
+   interrompu. Si Windows demande de redémarrer, faites-le puis relancez le kit.
+   Si plusieurs cartes sont actives, choisissez celle de votre réseau domestique.
+
+3. Dans le navigateur, créez un compte local Home Assistant et terminez l’accueil.
+   Dès que le tableau de bord est visible, revenez à la fenêtre du lanceur
+   et appuyez sur Entrée. Dans la page qui s’ouvre, gardez cochée l’option
+   d’application officielle Music Assistant, validez, puis terminez sa configuration.
+   Si le nouvel onglet ne s’ouvre pas, autorisez les fenêtres de ce site local.
+   En secours, dans Home Assistant, allez dans Paramètres > Applications >
+   Boutique d’applications > Music Assistant (stable) > Installer > Démarrer.
+
+4. Choisissez « L’expérience complète de Music Assistant ». Ajoutez Qobuz
+   via Paramètres > Musique > Ajouter une source musicale. Votre abonnement
+   de streaming est requis. Ce connecteur communautaire est non officiel.
+   Entrez vos identifiants uniquement dans la page de Music Assistant sur
+   votre machine. Jamais dans le lanceur, GitHub ou une conversation.
+   Si le serveur a plusieurs utilisateurs, vérifiez qui a accès à la source.
+
+5. Dans Lecteurs, choisissez Lire sur cet appareil > Activer > Cet appareil.
+   Si nécessaire, allez dans Paramètres > Profil > Cet appareil > Lecteur Web
+   et activez le lecteur intégré Sendspin. Réglez le volume Windows très bas,
+   cherchez un album sur Qobuz, puis cliquez sur Lecture. Laissez l’onglet ouvert.
+   Si le compteur avance sans son, vérifiez le mélangeur Windows et la sortie
+   audio du navigateur. Les haut-parleurs sont pilotés par le navigateur du PC.
+
+Le menu du lanceur propose aussi les accès directs aux étapes 3 à 5.
+Q ferme le lanceur et laisse le serveur actif. Pour arrêter la VM proprement,
+utilisez le menu d’arrêt du système dans Home Assistant. Pour reprendre,
+relancez Installer-Studio.cmd. Si Music Assistant est déjà installé, tapez 2.
+
+En cas de blocage
+- Si le lanceur demande l’IPv4, lisez la ligne « IPv4 addresses » dans la
+  fenêtre VirtualBox de StudioMaison-HA. Seule l’adresse privée est utile.
+  Si elle manque, vérifiez le pont sur la carte reliée à la box.
+- Si le script est bloqué, vérifiez la provenance des fichiers et la politique
+  de votre PC. Le script est non signé. Sur un PC personnel et uniquement
+  après vérification des sources, ouvrez les Propriétés du ZIP et choisissez
+  Débloquer si proposé. Faites ensuite une nouvelle extraction.
+  Respectez les restrictions d’entreprise. Ne désactivez pas l’antivirus.
+  Les instructions manuelles sont disponibles sur le site de Home Assistant.
+- Si Oracle demande Visual C++ et que WinGet est absent, installez le composant
+  Microsoft x64 depuis https://aka.ms/vs/17/release/vc_redist.x64.exe puis relancez.
+- Conservez le message d’erreur exact, en masquant les données privées.
+
+Le kit utilise un pont sur le réseau local. Aucun port de la box Internet
+n’est ouvert. La VM utilise 2 processeurs virtuels et 4 Go de mémoire.
+Son disque et l’archive vérifiée sont conservés dans %LOCALAPPDATA%\StudioMaison.
+Ne supprimez pas ce dossier, il contient les données de l’installation.
+Ce kit ne crée aucune ressource AWS et ne nécessite ni Python ni le simulateur.
+
+Projet et sources
+https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/tree/feat/installation-windows
+https://www.home-assistant.io/installation/windows/
+https://music-assistant.io/installation/
+https://music-assistant.io/music-providers/qobuz/
+https://music-assistant.io/player-support/sendspin/#the-web-player
