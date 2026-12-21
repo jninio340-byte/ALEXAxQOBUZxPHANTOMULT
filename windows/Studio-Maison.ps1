@@ -160,7 +160,8 @@ function Get-StudioVM {
 }
 
 function Start-StudioVM {
-    param([string]$Folder, [string]$Name)
+    param([string]$Folder, [string]$Name,
+          [ValidateSet('Manuel','Reprise','Verification')][string]$Mode = 'Manuel')
     $record = Join-Path $Folder 'machine.id'
     $ready = Join-Path $Folder 'configuree.id'
     $vmDir = Join-Path $Folder $Name
@@ -172,6 +173,7 @@ function Start-StudioVM {
             throw 'La VM enregistrée ne correspond plus au kit. Aucun changement. Vérifiez la liste VirtualBox.'
         }
     } else {
+        if ($Mode -ne 'Manuel') { throw 'Aucune machine du kit à reprendre.' }
         if ($id -or (Test-Path -LiteralPath $vmDir) -or (Test-Path -LiteralPath $ready)) {
             throw "Une autre installation existe déjà pour $Name. Aucun fichier ni machine remplacé."
         }
@@ -203,6 +205,29 @@ function Start-StudioVM {
         $info.macaddress1 -notmatch '^[a-f0-9]{12}$' -or -not (Test-Path -LiteralPath $disk -PathType Leaf) -or
         ($info['SATA-0-0'] -replace '\\\\','\') -ne $disk) {
         throw 'Vérifiez la VM, son disque SATA et son pont réseau. Leur configuration a changé ou est incomplète.'
+    }
+    if ($Mode -ne 'Manuel') {
+        # La reprise sans interface ne change jamais de pont et n'installe aucun composant.
+        if ($info.cableconnected1 -ne 'on' -or -not $info.bridgeadapter1 -or
+            $info.bridgeadapter1 -notin @(Get-ActiveBridges | ForEach-Object { $_.Bridge })) {
+            throw 'Pont VirtualBox débranché ou inactif.'
+        }
+        if ($info.VMState -eq 'running') { return $info.macaddress1 }
+        if ($info.VMState -in 'starting','restoring','saving','stopping') { return }
+        $avantDemarrage = $false
+        if ($Mode -eq 'Reprise' -and $info.VMState -eq 'aborted' -and $info.VMStateChangeTime) {
+            # Une fermeture de Windows peut avoir interrompu la VM. Ne jamais relancer
+            # en boucle une VM qui vient de planter pendant la session courante.
+            $date = [DateTimeOffset]::Parse($info.VMStateChangeTime, [Globalization.CultureInfo]::InvariantCulture)
+            $demarrage = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+            $avantDemarrage = $date.UtcDateTime -lt $demarrage.ToUniversalTime()
+        }
+        if ($Mode -eq 'Reprise' -and ($info.VMState -in 'poweroff','saved' -or $avantDemarrage)) {
+            $null = Invoke-VBox @('startvm',$id,'--type','headless')
+            # Au prochain passage, vérifier de nouveau la machine et la disponibilité du serveur.
+            return
+        }
+        throw 'Machine arrêtée ou état nécessitant une intervention manuelle.'
     }
     if ($info.cableconnected1 -eq 'off') {
         throw 'Câble virtuel débranché. Dans VirtualBox > Réseau, cochez Câble branché puis relancez.'
@@ -243,6 +268,18 @@ function Get-StudioNeighbors {
     }
 }
 
+function Update-StudioNeighbors {
+    # La réponse DNS ne confirme pas l'identité de la VM. Elle amorce seulement le cache ARP.
+    try {
+        foreach ($entry in [Net.Dns]::GetHostAddresses('homeassistant.local')) {
+            if (Test-PrivateIPv4 $entry.IPAddressToString) {
+                $ping = New-Object Net.NetworkInformation.Ping
+                try { $null = $ping.Send($entry.IPAddressToString, 400) } finally { $ping.Dispose() }
+            }
+        }
+    } catch { }
+}
+
 function Get-HomePage {
     param([string]$Address)
     if (-not (Test-PrivateIPv4 $Address)) { return }
@@ -278,19 +315,7 @@ function Wait-StudioHome {
     $attempt = 0
     $lastIP = ''
     while ((Get-Date) -lt $limit) {
-        # Réveiller la résolution locale. Une réponse de homeassistant.local ne suffit pas
-        # à identifier la bonne VM si un autre foyer ou service est déjà présent.
-        if (-not $hint -and $attempt % 3 -eq 0) {
-            try {
-                $known = [Net.Dns]::GetHostAddresses('homeassistant.local')
-                foreach ($entry in $known) {
-                    if (Test-PrivateIPv4 $entry.IPAddressToString) {
-                        $ping = New-Object Net.NetworkInformation.Ping
-                        try { $null = $ping.Send($entry.IPAddressToString, 400) } finally { $ping.Dispose() }
-                    }
-                }
-            } catch { }
-        }
+        if (-not $hint -and $attempt % 3 -eq 0) { Update-StudioNeighbors }
         $candidates = @(Get-StudioNeighbors $VMmac)
         if ($hint) { $candidates = @($hint) }
         foreach ($candidate in $candidates) {

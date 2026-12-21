@@ -48,13 +48,8 @@ def manifeste(skill):
     return contenu, etag
 
 
-def associer(profil):
-    """Seul le simulateur du profil ASK authentifié peut déterminer l’utilisateur associé."""
-    skill = profil["skill"]
-    contenu, _ = manifeste(skill)
-    origine = contenu["apis"]["custom"]["endpoint"]
-    if not origine.get("uri", "").endswith(":function:ReflectorTemplateSkill"):
-        raise ErreurPC("Le service de démonstration Amazon est absent. Aucun remplacement automatique.")
+def _simuler_ouverture(skill):
+    """Tester le trajet du simulateur sans envoyer de commande de lecture."""
     demande = ask(skill, "simulate-skill", "--input-content", "ouvre studio maison",
                   "--device-locale", "fr-FR", "--session-mode", "FORCE_NEW_SESSION")
     for _ in range(3):
@@ -68,7 +63,27 @@ def associer(profil):
     utilisateur = systeme.get("user", {}).get("userId", "")
     if systeme.get("application", {}).get("applicationId") != skill or not utilisateur.startswith("amzn1.ask.account."):
         raise ErreurPC("Le simulateur n’a pas confirmé le compte de cette skill.")
-    profil["compte"] = hashlib.sha256(utilisateur.encode("utf-8")).hexdigest()
+    return invocations[0], hashlib.sha256(utilisateur.encode("utf-8")).hexdigest()
+
+
+def verifier_routage(profil):
+    """Une mise à jour du manifeste peut précéder celle du simulateur de plusieurs minutes."""
+    invocation, compte = _simuler_ouverture(profil["skill"])
+    cible = invocation["invocationRequest"].get("endpoint")
+    corps = (invocation.get("invocationResponse") or {}).get("body") or {}
+    accueil = corps.get("response", {}).get("outputSpeech", {}).get("text", "")
+    return (compte == profil["compte"] and cible == profil["temporaire"]["uri"]
+            and accueil.startswith("Studio Maison est prêt."))
+
+
+def associer(profil):
+    """Seul le simulateur du profil ASK authentifié peut déterminer l’utilisateur associé."""
+    skill = profil["skill"]
+    contenu, _ = manifeste(skill)
+    origine = contenu["apis"]["custom"]["endpoint"]
+    if not origine.get("uri", "").endswith(":function:ReflectorTemplateSkill"):
+        raise ErreurPC("Le service de démonstration Amazon est absent. Aucun remplacement automatique.")
+    _, profil["compte"] = _simuler_ouverture(skill)
     profil["origine"] = origine
     enregistrer_profil(profil)
 

@@ -8,9 +8,9 @@ Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 
 
 ## Écouter Qobuz depuis la console Alexa
 
-Sur un PC déjà associé, gardez le lecteur Music Assistant ouvert, sélectionnez **Cet appareil** et lancez [Lancer-Alexa-PC.cmd](Lancer-Alexa-PC.cmd). Dans **Studio Maison → Test → Development → French (FR)**, saisissez « ouvre studio maison », puis « joue au salon le titre get lucky daft punk ». En mode PC, le salon correspond au navigateur. Les transferts et la cuisine sont désactivés.
+Sur le PC équipé du lecteur Sendspin autonome, le relais se lance automatiquement à l’ouverture de la session Windows. Vous pouvez fermer Chrome sur le PC audio. Depuis **Studio Maison → Test → Development → French (FR)**, saisissez « ouvre studio maison », puis « joue au salon le titre get lucky daft punk ». En mode PC, le salon correspond au lecteur associé. Les transferts et la cuisine sont désactivés.
 
-La connexion de développement utilise un tunnel HTTPS temporaire de deux heures. [Arrêter le relais](Arreter-Alexa-PC.cmd) · [Première association, commandes et dépannage](ALEXA-PC.md)
+Le mode automatique n’a pas de limite de deux heures. Il surveille le lecteur et le tunnel HTTPS de développement. Après une coupure, la nouvelle adresse peut prendre plusieurs minutes à être utilisée par Amazon. [Vérifier l’état](Etat-Alexa-PC.cmd) · [Arrêter le relais](Arreter-Alexa-PC.cmd) · [Configurer le démarrage](ALEXA-PC.md)
 
 ## Configurer un foyer
 
@@ -95,6 +95,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Démarrage automatique et lecteur autonome | À l’ouverture de session Windows, le relais reprend la VM du kit, retrouve Music Assistant et lance Sendspin sur la sortie associée. En cas de panne, il recrée le tunnel, met à jour la skill de développement et contrôle la réponse du simulateur. | Écoute Qobuz confirmée sur les haut-parleurs avec le lecteur Web au repos. Perte réelle du tunnel, poursuite de la lecture et retour des commandes Alexa vérifiés. Tâche déclenchée depuis le Planificateur et reprise de VM enregistrée vérifiées. Durée de 2 h 30 et rotation future des accès testées en simulation. |
 | Console Alexa vers Qobuz sur PC | Le [relais de développement](ALEXA-PC.md) associe le compte du simulateur à un seul lecteur Web et une seule source Qobuz. Le plafond de commande est fixé à 5 %. Les lanceurs ouvrent puis ferment le tunnel et rétablissent le service d’origine. | Écoute confirmée sur le PC, commandes de titre, d’album, de pause, de reprise et de piste suivante vérifiées dans la console. Transfert refusé. Arrêt, restauration et relance vérifiés. « Stop » seul ferme maintenant le dialogue avec le relais PC. |
 | Reprise et transfert en français | Le premier modèle confondait deux demandes et en écartait deux autres. Dix exemples supplémentaires couvrent les deux pièces. L’intention intégrée de retour à l’accueil clôt la session sans commande musicale. | [Essais dans la console Amazon](ALEXA.md#résultats-du-21-décembre-2026) — 182 formulations conformes, 10 demandes de contrôle conformes après correction et 36 tests Python locaux réussis. Dans le simulateur Amazon, « stop » seul a produit une erreur de communication à deux reprises. |
 | Qobuz sur le PC | Le guide précise comment isoler le lecteur du navigateur et contrôler le format audio. | Lecture Qobuz entendue sur les haut-parleurs Windows, pause, reprise et titre suivant vérifiés. Sur le premier titre, Music Assistant indiquait du FLAC stéréo 24 bits à 88,2 kHz en entrée et 16 bits à 44,1 kHz vers le lecteur. Ces formats sont propres à cet essai. |

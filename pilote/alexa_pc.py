@@ -55,7 +55,14 @@ def traiter(demande):
             return repondre(ACCUEIL, ouvert=True)
         service = MusicAssistant(profil["adresse"], profil["jeton"])
         service.verifier_serveur(profil["serveur"])
-        message = commande_pc(service, profil["lecteur"], profil["qobuz"], intention)
+        if profil.get("natif"):
+            from sendspin_pc import verifier_sortie
+            natif = profil["natif"]
+            verifier_sortie(natif)
+            message = commande_pc(service, natif["lecteur"], profil["qobuz"], intention,
+                                  client_natif=natif["client"])
+        else:
+            message = commande_pc(service, profil["lecteur"], profil["qobuz"], intention)
         return repondre(message)
     except (Refus, ErreurPC) as erreur:
         return repondre(str(erreur))
@@ -146,6 +153,7 @@ def verifier_route(url):
             with urlopen(demande, timeout=4):
                 raise ErreurPC("La route Alexa accepte une requête sans signature.")
         except HTTPError as erreur:
+            erreur.close()
             if erreur.code == 400:
                 return
             diagnostic = f"HTTP {erreur.code}"
@@ -159,7 +167,33 @@ def verifier_route(url):
     raise ErreurPC("La route HTTPS du relais ne répond pas.")
 
 
-def session(profil, duree, rattacher):
+def _surveiller_tunnel(pont, relais, url, limite, supervision):
+    arret = dossier_pc() / "arreter"
+    prochain = time.monotonic() + 60
+    echecs = 0
+    while (limite is None or time.monotonic() < limite) and not arret.exists():
+        if pont.poll() is not None or relais.poll() is not None:
+            raise ErreurPC("Connexion du relais interrompue.")
+        if supervision:
+            supervision.surveiller_audio()
+            if time.monotonic() >= prochain:
+                # Vérifier le trajet public complet sans simuler une commande de lecture.
+                prochain = time.monotonic() + 60
+                try:
+                    demande = Request(url, data=b"{}", headers={"Content-Type": "application/json"})
+                    with urlopen(demande, timeout=6):
+                        raise ErreurPC("La route Alexa accepte une requête sans signature.")
+                except HTTPError as exc:
+                    exc.close()
+                    echecs = 0 if exc.code == 400 else echecs + 1
+                except (URLError, OSError):
+                    echecs += 1
+                if echecs >= 3:
+                    raise ErreurPC("Le tunnel ne répond plus.")
+        time.sleep(1)
+
+
+def session(profil, duree, rattacher, supervision=None):
     racine = dossier_pc()
     node = shutil.which("node")
     tunnel = racine / "cloudflared.exe"
@@ -167,15 +201,19 @@ def session(profil, duree, rattacher):
         raise ErreurPC("Node.js ou cloudflared est absent. Consultez ALEXA.md.")
     if profil.get("temporaire"):
         restaurer(profil)
-    service = MusicAssistant(profil["adresse"], profil["jeton"])
-    service.verifier_serveur(profil["serveur"])
-    lecteur = service("players/get", player_id=profil["lecteur"])
-    if not lecteur or not lecteur.get("available") or lecteur.get("provider") != "sendspin":
-        raise ErreurPC("Ouvrez Music Assistant dans le navigateur du PC associé.")
+    if not supervision:
+        service = MusicAssistant(profil["adresse"], profil["jeton"])
+        service.verifier_serveur(profil["serveur"])
+        lecteur = service("players/get", player_id=profil["lecteur"])
+        if not lecteur or not lecteur.get("available") or lecteur.get("provider") != "sendspin":
+            raise ErreurPC("Ouvrez Music Assistant dans le navigateur du PC associé.")
     if not profil.get("compte"):
         associer(profil)
     route = secrets.token_hex(24)
-    env = dict(os.environ, STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=sys.executable,
+    interprete = Path(sys.executable)
+    if interprete.name.lower() == "pythonw.exe":
+        interprete = interprete.with_name("python.exe")
+    env = dict(os.environ, STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=str(interprete),
                STUDIO_SCRIPT=str(Path(__file__).resolve()), STUDIO_ROUTE=route,
                NODE_PATH=str(racine / "node_modules"), PYTHONIOENCODING="utf-8")
     relais, port = _demarrer([node, str(Path(__file__).with_name("relais_pc.js").resolve())],
@@ -199,13 +237,14 @@ def session(profil, duree, rattacher):
         profil["temporaire"] = {"uri": base + chemin, "sslCertificateType": "Wildcard"}
         enregistrer_profil(profil)
         changer_service(profil, profil["temporaire"])
-        limite = time.monotonic() + duree * 60
-        fin = time.strftime("%H h %M", time.localtime(time.time() + duree * 60))
-        print(f"Studio Maison connecté jusqu’à {fin}. Dites « ouvre studio maison » dans Test.", flush=True)
-        while time.monotonic() < limite and not (racine / "arreter").exists():
-            if pont.poll() is not None or relais.poll() is not None:
-                raise ErreurPC("Connexion du relais interrompue.")
-            time.sleep(1)
+        if supervision:
+            limite = None
+            supervision.connecte()
+        else:
+            limite = time.monotonic() + duree * 60
+            fin = time.strftime("%H h %M", time.localtime(time.time() + duree * 60))
+            print(f"Studio Maison connecté jusqu’à {fin}. Dites « ouvre studio maison » dans Test.", flush=True)
+        _surveiller_tunnel(pont, relais, base + chemin, limite, supervision)
     finally:
         if pont:
             _terminer(pont)
@@ -219,13 +258,18 @@ def main():
     mode.add_argument("--connecter", nargs=2, metavar=("IP", "SKILL_ID"))
     mode.add_argument("--requete", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--arreter", action="store_true", help="arrêter la session et restaurer le service précédent")
-    parser.add_argument("--minutes", type=int, default=120, help="durée de la session, de 1 à 240 minutes")
+    mode.add_argument("--automatique", action="store_true", help="reconnecter sans limite de durée")
+    mode.add_argument("--associer-lecteur", action="store_true", help="associer le lecteur Sendspin autonome")
+    mode.add_argument("--minutes", type=int, help="mode Web à durée limitée, de 1 à 240 minutes")
+    parser.add_argument("--sortie", help="sortie DirectSound pour --associer-lecteur")
     options = parser.parse_args()
     if options.requete:
         print(json.dumps(traiter(json.loads(sys.stdin.buffer.read(32768)))))
         return
-    if not 1 <= options.minutes <= 240:
+    if options.minutes is not None and not 1 <= options.minutes <= 240:
         parser.error("Durée attendue de 1 à 240 minutes.")
+    if options.sortie and (not options.associer_lecteur or not options.sortie.startswith("portaudio:directsound:")):
+        parser.error("Spécifiez une sortie DirectSound lors de l’association.")
     if os.name != "nt":
         raise ErreurPC("Ce lanceur nécessite Windows.")
     import msvcrt
@@ -248,8 +292,19 @@ def main():
             connecter(*options.connecter)
         else:
             from processus_pc import groupe_processus
+            profil = charger_profil()
             with groupe_processus() as rattacher:
-                session(charger_profil(), options.minutes, rattacher)
+                if options.associer_lecteur:
+                    from sendspin_pc import SORTIE, associer_lecteur
+                    associer_lecteur(profil, options.sortie or SORTIE, rattacher)
+                    print("Lecteur Sendspin autonome associé.")
+                elif options.automatique or (profil.get("natif") and options.minutes is None):
+                    from surveillance_pc import Surveillance
+                    Surveillance(profil, rattacher).executer(session)
+                elif profil.get("natif"):
+                    raise ErreurPC("Ce profil utilise le lecteur autonome. Lancez sans --minutes.")
+                else:
+                    session(profil, options.minutes or 120, rattacher)
 
 
 if __name__ == "__main__":

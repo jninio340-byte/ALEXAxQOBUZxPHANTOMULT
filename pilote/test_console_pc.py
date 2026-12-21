@@ -88,6 +88,23 @@ class TestConsolePC(unittest.TestCase):
                 self.assertEqual(ask.call_args_list, [LECTURE])
         self.enregistrer.assert_not_called()
 
+    def test_routage_exige_la_nouvelle_url_et_la_bonne_reponse(self):
+        profil = dict(self.profil, compte="compte-verifie")
+        pour_essai = {"invocationRequest": {"endpoint": TUNNEL["uri"]},
+                      "invocationResponse": {"body": {"response": {"outputSpeech":
+                          {"text": "Studio Maison est prêt. Dites une commande."}}}}}
+        with patch.object(console, "_simuler_ouverture") as sonde:
+            sonde.return_value = (pour_essai, "compte-verifie")
+            self.assertTrue(console.verifier_routage(profil))
+            sonde.return_value = (pour_essai, "autre")
+            self.assertFalse(console.verifier_routage(profil))
+            sonde.return_value = (pour_essai, "compte-verifie")
+            pour_essai["invocationRequest"]["endpoint"] = AUTRE["uri"]
+            self.assertFalse(console.verifier_routage(profil))
+            pour_essai["invocationRequest"]["endpoint"] = TUNNEL["uri"]
+            pour_essai.pop("invocationResponse")
+            self.assertFalse(console.verifier_routage(profil))
+
     def test_refus_simulation_non_concluante_ou_mauvaise_identite(self):
         for faux in (resultat(skill="amzn1.ask.skill.autre"), resultat(utilisateur=""),
                      {"status": "FAILED"}, resultat(utilisateur="identite-invalide")):

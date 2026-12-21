@@ -17,16 +17,23 @@ def _valeur(intention, nom):
     return valeur.strip()
 
 
-def _verifier_lecteur(appel, lecteur_id, action, plafond):
+def _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif=None):
     etat = appel("players/get", player_id=lecteur_id)
     if (not isinstance(etat, dict) or etat.get("player_id") != lecteur_id
             or etat.get("provider") != "sendspin" or etat.get("type") != "player"
             or not isinstance(etat.get("device_info"), dict)
-            or etat["device_info"].get("model") not in ("Web Player", "Web Browser")
             or etat.get("active_output_protocol") not in (None, "native")
             or etat.get("available") is not True or etat.get("enabled", True) is not True
             or etat.get("needs_setup")):
-        raise Refus("Le lecteur du PC est indisponible. Ouvrez Music Assistant sur ce PC.")
+        raise Refus("Le lecteur du PC est indisponible.")
+    appareil = etat["device_info"]
+    if client_natif is not None:
+        if (not client_natif or appareil.get("model") != "sendspin-cli"
+                or appareil.get("manufacturer") != "sendspin-cpp-cli"
+                or (appareil.get("identifiers") or {}).get("uuid") != client_natif):
+            raise Refus("Le lecteur autonome ne correspond pas au PC associé.")
+    elif appareil.get("model") not in ("Web Player", "Web Browser"):
+        raise Refus("Vérifiez le lecteur Web du PC.")
     if (etat.get("synced_to") or etat.get("active_group")
             or etat.get("group_members", []) not in ([], [lecteur_id])
             or etat.get("static_group_members", []) not in ([], [lecteur_id])):
@@ -68,7 +75,7 @@ def _rechercher(appel, qobuz_id, genre, recherche):
     raise Refus("Aucun résultat disponible sur la source Qobuz de ce PC.")
 
 
-def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5) -> str:
+def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_natif=None) -> str:
     """Interpréter une intention Alexa. Seule la configuration locale désigne la sortie."""
     nom = intention.get("name") if isinstance(intention, dict) else None
     if not isinstance(nom, str) or nom not in NAMES:
@@ -92,11 +99,11 @@ def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5) -> str:
             raise Refus(f"Choisissez un volume de zéro à {plafond} pour cent.")
         niveau = int(valeur)
 
-    volume = _verifier_lecteur(appel, lecteur_id, action, plafond)
+    volume = _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif)
     if action in MEDIA:
         uri = _rechercher(appel, qobuz_id, MEDIA[action], recherche)
         # La recherche peut durer plusieurs secondes. Recontrôler la destination avant lecture.
-        _verifier_lecteur(appel, lecteur_id, action, plafond)
+        _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif)
         appel("player_queues/play_media", queue_id=lecteur_id, media=uri, option="replace")
         return "Lecture Qobuz demandée sur le PC."
     if action in VOLUME:

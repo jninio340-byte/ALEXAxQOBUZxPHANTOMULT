@@ -22,6 +22,12 @@ studio-maison-*.json
 tests.csv
 lambda.zip
 *.dpapi
+automatique.json
+demarrage-tache.txt
+studio.sock*
+studio.pid
+sendspin-cli.exe
+cloudflared.exe
 .ask/
 ask-resources.json
 manifeste-session.json
