@@ -1,0 +1,24 @@
+# Environnements Python et tests locaux
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+
+# Données de chaque foyer et clés privées
+.env
+.env.*
+!.env.example
+.aws/
+.storage/
+secrets.yaml
+secrets.yml
+*.key
+*.pem
+*.p12
+*.pfx
+*.log
+
+# Fichiers propres à la machine
+.DS_Store
+Thumbs.db
