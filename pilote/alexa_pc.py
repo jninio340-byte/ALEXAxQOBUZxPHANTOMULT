@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shutil
 import subprocess
 import sys
 import threading
@@ -14,7 +13,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
-                          dossier_pc, enregistrer_profil)
+                          dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
 from console_pc import associer, changer_service, restaurer
 from controle_pc import commande_pc
 from lambda_function import NAMES, Refus
@@ -194,9 +193,9 @@ def _surveiller_tunnel(pont, relais, url, limite, supervision):
 
 
 def session(profil, duree, rattacher, supervision=None):
-    racine = dossier_pc()
-    node = shutil.which("node")
-    tunnel = racine / "cloudflared.exe"
+    programmes = runtime_alexa() / "pc"
+    node = node_pc()
+    tunnel = programmes / "cloudflared.exe"
     if not node or not tunnel.is_file():
         raise ErreurPC("Node.js ou cloudflared est absent. Consultez ALEXA.md.")
     if profil.get("temporaire"):
@@ -215,7 +214,7 @@ def session(profil, duree, rattacher, supervision=None):
         interprete = interprete.with_name("python.exe")
     env = dict(os.environ, STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=str(interprete),
                STUDIO_SCRIPT=str(Path(__file__).resolve()), STUDIO_ROUTE=route,
-               NODE_PATH=str(racine / "node_modules"), PYTHONIOENCODING="utf-8")
+               NODE_PATH=str(programmes / "node_modules"), PYTHONIOENCODING="utf-8")
     relais, port = _demarrer([node, str(Path(__file__).with_name("relais_pc.js").resolve())],
                              env, r"^READY ([0-9]+)$", 12, "le relais local", rattacher)
     pont = None

@@ -1,5 +1,7 @@
 # Commander Qobuz depuis la console Alexa
 
+Avec [StudioMaison.exe](BUREAU.md), les composants locaux sont fournis et les actions sont accessibles depuis **Installation** et **Réglages**. Les commandes de préparation manuelle ci-dessous concernent la copie de développement.
+
 Dans ce mode de développement, **le salon désigne le lecteur associé au PC**. Le lecteur Sendspin autonome fonctionne sans onglet Chrome. La cuisine et les transferts sont désactivés. Le relais utilise la session Qobuz déjà configurée dans Music Assistant. Il ne demande aucun mot de passe Qobuz.
 
 ## Utiliser le PC déjà associé

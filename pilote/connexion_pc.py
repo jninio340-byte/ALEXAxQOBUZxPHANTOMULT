@@ -8,9 +8,33 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
+
+
+RUNTIME = Path(__file__).resolve().parents[1] / "runtime"
+
+
+def runtime_embarque():
+    return RUNTIME.is_dir()
+
+
+def runtime_alexa():
+    """Les programmes livrés avec l’application sont séparés du profil Windows."""
+    return RUNTIME / "alexa" if runtime_embarque() else dossier_pc().parent
+
+
+def node_pc():
+    if not runtime_embarque():
+        return shutil.which("node")
+    exe = RUNTIME / "node" / "node.exe"
+    return str(exe) if exe.is_file() else None
+
+
+def script_ask():
+    return runtime_alexa() / "outils" / "node_modules" / "ask-cli" / "dist" / "bin" / "ask.js"
 
 
 class ErreurPC(Exception):

@@ -3,7 +3,7 @@ import hashlib
 import subprocess
 import time
 
-from connexion_pc import ErreurPC, MusicAssistant, dossier_pc, enregistrer_profil
+from connexion_pc import ErreurPC, MusicAssistant, dossier_pc, enregistrer_profil, runtime_alexa
 
 
 SORTIE = "portaudio:directsound:Speakers (Realtek(R) Audio)"
@@ -13,17 +13,21 @@ SILENCIEUX = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _programme():
-    exe = dossier_pc().parent / "sendspin" / "sendspin-cli.exe"
+    exe = runtime_alexa() / "sendspin" / "sendspin-cli.exe"
     if not exe.is_file() or hashlib.sha256(exe.read_bytes()).hexdigest() != EMPREINTE:
         raise ErreurPC("Vérifiez l’installation du lecteur Sendspin.")
     return exe
+
+
+def _dossier_lecteur():
+    return dossier_pc().parent / "sendspin"
 
 
 def _controle(*arguments):
     exe = _programme()
     try:
         return subprocess.check_output(
-            [str(exe), *arguments, "--control-socket", "studio.sock"], cwd=exe.parent,
+            [str(exe), *arguments, "--control-socket", "studio.sock"], cwd=_dossier_lecteur(),
             timeout=4, encoding="utf-8", errors="replace", stderr=subprocess.DEVNULL,
             creationflags=SILENCIEUX)
     except (OSError, subprocess.SubprocessError):
@@ -45,7 +49,8 @@ def verifier_sortie(natif):
 
 def demarrer(adresse, sortie, rattacher):
     exe = _programme()
-    racine = exe.parent
+    racine = _dossier_lecteur()
+    racine.mkdir(exist_ok=True)
     config = racine / "lecteur.conf"
     if not config.exists():
         config.write_text(CONFIG, encoding="ascii")

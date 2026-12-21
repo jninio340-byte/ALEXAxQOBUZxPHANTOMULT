@@ -53,7 +53,8 @@ class TestConsolePC(unittest.TestCase):
         cli.touch()
         self.execution.side_effect = [subprocess.CompletedProcess([], 0, stdout=b"{}"),
                                       subprocess.CalledProcessError(1, ["exemple"], stderr=b"confidentiel")]
-        with patch.object(console.shutil, "which", return_value="node-fictif"):
+        with patch.object(console, "node_pc", return_value="node-fictif"), \
+                patch.object(console, "script_ask", return_value=cli):
             console.ask(SKILL, "get-skill-manifest")
             args = self.execution.call_args.args[0]
             self.assertEqual(args[args.index("--profile") + 1], "studio-maison")

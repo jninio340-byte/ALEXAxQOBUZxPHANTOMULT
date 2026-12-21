@@ -30,7 +30,8 @@ class TestSurveillance(unittest.TestCase):
         self.enterContext(redirect_stdout(StringIO()))
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("Réseau interdit")))
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("Processus interdit")))
-        self.racine = Path(self.enterContext(TemporaryDirectory()))
+        self.racine = Path(self.enterContext(TemporaryDirectory())) / "pc"
+        self.racine.mkdir()
         self.temps = Horloge()
         for module in (auto, pc):
             self.enterContext(patch.object(module, "dossier_pc", return_value=self.racine))
@@ -57,7 +58,8 @@ class TestSurveillance(unittest.TestCase):
 
     def test_sans_minuterie_jusqu_a_arret_volontaire(self):
         (self.racine / "cloudflared.exe").touch()
-        self.enterContext(patch.object(pc.shutil, "which", return_value="node-fictif"))
+        self.enterContext(patch.object(pc, "node_pc", return_value="node-fictif"))
+        self.enterContext(patch.object(pc, "runtime_alexa", return_value=self.racine.parent))
         self.enterContext(patch.object(pc, "enregistrer_profil"))
         self.enterContext(patch.object(pc, "changer_service"))
         restauration = self.enterContext(patch.object(pc, "restaurer"))

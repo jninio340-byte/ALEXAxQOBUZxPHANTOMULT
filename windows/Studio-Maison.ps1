@@ -72,11 +72,14 @@ function Assert-VBoxService {
 }
 
 function Install-VBox {
-    param([string]$Folder)
+    param([string]$Folder, [switch]$Bureau)
     Write-Host 'Installation de VirtualBox. Validez la demande Windows si elle concerne le logiciel attendu.'
-    $winget = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue
+    # Dans l’application, les accords et demandes d’élévation restent visibles
+    # dans le programme officiel Oracle, y compris au premier lancement de Windows.
+    $winget = if (-not $Bureau) { Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue }
     if ($winget) {
-        & $winget.Source install --id Oracle.VirtualBox --exact --source winget --silent
+        $options = @('install','--id','Oracle.VirtualBox','--exact','--source','winget','--silent')
+        & $winget.Source @options
         if ($LASTEXITCODE -ne 0) {
             throw 'WinGet signale une erreur ou un redémarrage nécessaire. Consultez le message ci-dessus. Relancez le kit après résolution.'
         }
@@ -119,10 +122,15 @@ function Get-BridgeList {
     }
 }
 
-function Get-ActiveBridges {
+function Get-StudioAdapters {
     $cards = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })
     $up = @($cards | Where-Object { (Get-NetIPConfiguration -InterfaceIndex $_.ifIndex).IPv4DefaultGateway })
     if ($up.Count -eq 0) { throw 'Aucune carte physique active avec passerelle IPv4. Vérifiez le réseau domestique.' }
+    return $up
+}
+
+function Get-ActiveBridges {
+    $up = @(Get-StudioAdapters)
     $bridges = @(Get-BridgeList @(Invoke-VBox @('list','bridgedifs')) $up)
     if ($bridges.Count -eq 0) {
         throw 'Le pont VirtualBox ne voit pas la carte active. Après installation, redémarrez Windows puis réessayez. Vérifiez le pilote Bridged Networking de VirtualBox.'
@@ -161,7 +169,8 @@ function Get-StudioVM {
 
 function Start-StudioVM {
     param([string]$Folder, [string]$Name,
-          [ValidateSet('Manuel','Reprise','Verification')][string]$Mode = 'Manuel')
+          [ValidateSet('Manuel','Reprise','Verification','Bureau')][string]$Mode = 'Manuel',
+          $PontBureau)
     $record = Join-Path $Folder 'machine.id'
     $ready = Join-Path $Folder 'configuree.id'
     $vmDir = Join-Path $Folder $Name
@@ -173,24 +182,27 @@ function Start-StudioVM {
             throw 'La VM enregistrée ne correspond plus au kit. Aucun changement. Vérifiez la liste VirtualBox.'
         }
     } else {
-        if ($Mode -ne 'Manuel') { throw 'Aucune machine du kit à reprendre.' }
+        if ($Mode -notin 'Manuel','Bureau') { throw 'Aucune machine du kit à reprendre.' }
         if ($id -or (Test-Path -LiteralPath $vmDir) -or (Test-Path -LiteralPath $ready)) {
             throw "Une autre installation existe déjà pour $Name. Aucun fichier ni machine remplacé."
         }
-        $bridge = Select-StudioBridge
+        if ($Mode -eq 'Bureau') {
+            if (-not $PontBureau.Bridge) { throw 'Choisissez la carte du réseau domestique.' }
+            $bridge = $PontBureau
+        } else { $bridge = Select-StudioBridge }
         Write-Host "Carte sélectionnée : $($bridge.Alias) ($($bridge.Bridge))"
         $source = Get-HaSourceDisk $Folder
         try {
             Write-Host '[3/4] Création de la machine virtuelle protégée par un identifiant unique.'
             $id = [guid]::NewGuid().ToString()
-            Invoke-VBox @('createvm','--name',$Name,'--uuid',$id,'--ostype','Oracle_64','--basefolder',$Folder,'--register') | Out-Host
+            Invoke-VBox @('createvm','--name',$Name,'--uuid',$id,'--ostype','Oracle_64','--basefolder',$Folder,'--register') | Write-Host
             [IO.File]::WriteAllText($record, $id)
             Invoke-VBox @('modifyvm',$id,'--memory','4096','--cpus','2','--ioapic','on','--firmware','efi',
                 '--graphicscontroller','vmsvga','--vram','16','--boot1','disk','--boot2','none','--boot3','none','--boot4','none',
-                '--nic1','bridged','--bridgeadapter1',$bridge.Bridge,'--nictype1','82540EM','--cableconnected1','on') | Out-Host
-            Invoke-VBox @('storagectl',$id,'--name','SATA','--add','sata','--controller','IntelAhci') | Out-Host
-            Invoke-VBox @('clonemedium','disk',$source,$disk,'--format','VDI') | Out-Host
-            Invoke-VBox @('storageattach',$id,'--storagectl','SATA','--port','0','--device','0','--type','hdd','--medium',$disk) | Out-Host
+                '--nic1','bridged','--bridgeadapter1',$bridge.Bridge,'--nictype1','82540EM','--cableconnected1','on') | Write-Host
+            Invoke-VBox @('storagectl',$id,'--name','SATA','--add','sata','--controller','IntelAhci') | Write-Host
+            Invoke-VBox @('clonemedium','disk',$source,$disk,'--format','VDI') | Write-Host
+            Invoke-VBox @('storageattach',$id,'--storagectl','SATA','--port','0','--device','0','--type','hdd','--medium',$disk) | Write-Host
             [IO.File]::WriteAllText($ready, $id)
         } finally {
             # Seule la copie temporaire extraite par ce lancement est supprimée.
@@ -207,6 +219,16 @@ function Start-StudioVM {
         throw 'Vérifiez la VM, son disque SATA et son pont réseau. Leur configuration a changé ou est incomplète.'
     }
     if ($Mode -ne 'Manuel') {
+        if ($Mode -eq 'Bureau') {
+            if ($PontBureau -and $PontBureau.Bridge -ne $info.bridgeadapter1) {
+                if ($info.VMState -ne 'poweroff') {
+                    throw 'Arrêtez proprement la VM avant de changer sa carte réseau.'
+                }
+                $null = Invoke-VBox @('modifyvm',$id,'--bridgeadapter1',$PontBureau.Bridge)
+                $info.bridgeadapter1 = $PontBureau.Bridge
+            }
+            $Mode = 'Reprise'
+        }
         # La reprise sans interface ne change jamais de pont et n'installe aucun composant.
         if ($info.cableconnected1 -ne 'on' -or -not $info.bridgeadapter1 -or
             $info.bridgeadapter1 -notin @(Get-ActiveBridges | ForEach-Object { $_.Bridge })) {
@@ -281,7 +303,7 @@ function Update-StudioNeighbors {
 }
 
 function Get-HomePage {
-    param([string]$Address)
+    param([string]$Address, [int]$TimeoutSec = 3)
     if (-not (Test-PrivateIPv4 $Address)) { return }
     foreach ($port in @(80,8123)) {
         $base = "http://$Address"
@@ -289,7 +311,7 @@ function Get-HomePage {
         try {
             # À la première ouverture, / redirige vers /onboarding.html.
             # Interroger directement les étapes publiques, sans suivre les redirections.
-            $setup = Invoke-WebRequest -UseBasicParsing -Uri "$base/api/onboarding" -TimeoutSec 3 -MaximumRedirection 0
+            $setup = Invoke-WebRequest -UseBasicParsing -Uri "$base/api/onboarding" -TimeoutSec $TimeoutSec -MaximumRedirection 0
             if ($setup.StatusCode -eq 200) {
                 $steps = @($setup.Content | ConvertFrom-Json)
                 if ($steps.step -contains 'user' -and $steps.step -contains 'core_config') {
@@ -299,7 +321,7 @@ function Get-HomePage {
         } catch { }
         try {
             # Le point d'accès de configuration peut disparaître après la création du compte.
-            $page = Invoke-WebRequest -UseBasicParsing -Uri "$base/" -TimeoutSec 3 -MaximumRedirection 0
+            $page = Invoke-WebRequest -UseBasicParsing -Uri "$base/" -TimeoutSec $TimeoutSec -MaximumRedirection 0
             if ($page.StatusCode -eq 200 -and $page.Content -match 'Home Assistant|<home-assistant') {
                 return $base
             }
@@ -370,13 +392,13 @@ function Open-StudioAssistant {
     } while ($true)
 }
 
-function Start-StudioInstall {
+function Assert-StudioComputer {
+    param([string]$Folder)
     if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
         throw 'Ce lanceur requiert Windows et PowerShell 64 bits sur un processeur x64.'
     }
-    $folder = Join-Path $env:LOCALAPPDATA 'StudioMaison'
-    $system = Get-CimInstance -ClassName Win32_ComputerSystem
-    $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
+    $system = Get-CimInstance -ClassName Win32_ComputerSystem -Property TotalPhysicalMemory,NumberOfLogicalProcessors,HypervisorPresent
+    $cpu = Get-CimInstance -ClassName Win32_Processor -Property VirtualizationFirmwareEnabled | Select-Object -First 1
     $drive = Get-PSDrive -Name ([IO.Path]::GetPathRoot($folder).Substring(0,1))
     $script:VBox = Find-VBox
     $hasVm = Test-Path -LiteralPath (Join-Path $folder 'machine.id')
@@ -391,6 +413,11 @@ function Start-StudioInstall {
     }
     if (-not $hasVm -and $drive.Free -lt 8GB) { throw 'Libérez au moins 8 Go pour ce kit avec son téléchargement et ses fichiers de travail.' }
     if (-not $hasVm -and $drive.Free -lt 35GB) { Write-Warning 'Surveillez la place disponible. Le disque dynamique de la VM peut grossir.' }
+}
+
+function Start-StudioInstall {
+    $folder = Join-Path $env:LOCALAPPDATA 'StudioMaison'
+    Assert-StudioComputer $folder
     if ($Diagnostic) {
         if ($script:VBox) {
             Assert-VBoxService

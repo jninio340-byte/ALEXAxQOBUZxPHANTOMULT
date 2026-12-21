@@ -1,5 +1,7 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
+**Pour installer le programme dans un nouveau foyer, commencez par le [guide de l’application Windows](BUREAU.md).** Les scripts et étapes manuelles de ce document restent disponibles pour le développement et le dépannage.
+
 Ce dossier accompagne l’étude de faisabilité. Le [mode PC](ALEXA-PC.md) relie les demandes saisies dans la console Amazon au lecteur audio du PC par Music Assistant. Après le premier essai dans le navigateur, on peut [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). Le mode PC a été testé avec Qobuz et ne demande aucun déploiement AWS. Les sections 3 et 4 décrivent le projet distinct de déploiement à deux zones avec Lambda. Le microphone et les Phantom Ultimate restent à vérifier.
 
 **Pour écouter Qobuz dès maintenant sur les haut-parleurs du PC, commencez par l’[installation assistée sur Windows](#installation-assistée-sur-windows).** Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.

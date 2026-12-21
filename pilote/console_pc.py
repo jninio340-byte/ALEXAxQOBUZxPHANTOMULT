@@ -2,11 +2,10 @@
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import time
 
-from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil
+from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil, node_pc, script_ask
 
 
 PROFIL_ASK = "studio-maison"
@@ -14,12 +13,17 @@ PROFIL_ASK = "studio-maison"
 
 def ask(skill, action, *options):
     racine = dossier_pc()
-    cli = racine.parent / "outils" / "node_modules" / "ask-cli" / "dist" / "bin" / "ask.js"
-    node = shutil.which("node")
+    cli = script_ask()
+    node = node_pc()
     if not node or not cli.is_file():
         raise ErreurPC("Installez Node.js et ASK CLI selon ALEXA.md.")
-    arguments = [node, str(cli), "smapi", action, "--skill-id", skill, "--profile", PROFIL_ASK]
-    if action != "get-skill-status":
+    arguments = [node, str(cli), "smapi", action]
+    if action != "list-skills-for-vendor":
+        if not skill:
+            raise ErreurPC("Indiquez la skill à utiliser.")
+        arguments.extend(["--skill-id", skill])
+    arguments.extend(["--profile", PROFIL_ASK])
+    if action not in ("get-skill-status", "list-skills-for-vendor"):
         arguments.extend(["--stage", "development"])
     try:
         resultat = subprocess.run([*arguments, *options], cwd=racine, stdin=subprocess.DEVNULL,

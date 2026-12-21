@@ -10,6 +10,8 @@ import subprocess
 from tempfile import mkdtemp
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from connexion_pc import node_pc, runtime_embarque, script_ask
+from console_pc import PROFIL_ASK
 from lambda_function import NAMES
 
 
@@ -102,6 +104,11 @@ def lire_reponse(donnees):
 
 def trouver_ask():
     """Utiliser ASK installé sur le PC, sans ajouter d’outil au PATH global."""
+    if runtime_embarque():
+        script = script_ask()
+        if not script.is_file():
+            raise ValueError("ASK CLI absent de l’application. Aucun énoncé envoyé.")
+        return str(script)
     commande = shutil.which("ask")
     if not commande and os.environ.get("LOCALAPPDATA"):
         outils = Path(os.environ["LOCALAPPDATA"]) / "StudioMaison" / "Alexa" / "outils"
@@ -117,7 +124,14 @@ def profiler(skill_id, toutes=False):
     """Une requête indépendante par phrase, exclusivement sur le modèle de développement."""
     if not re.fullmatch(r"amzn1\.ask\.skill\.[a-zA-Z0-9-]{1,230}", skill_id):
         raise ValueError("Identifiant de skill attendu au format amzn1.ask.skill.…")
-    commande = trouver_ask()
+    commande = [trouver_ask()]
+    profil = []
+    if runtime_embarque():
+        node = node_pc()
+        if not node:
+            raise ValueError("Node.js absent de l’application. Aucun énoncé envoyé.")
+        commande.insert(0, node)
+        profil = ["--profile", PROFIL_ASK]
     lignes = corpus()
     limite = len(lignes) if toutes else len(NAMES)
     # Le lanceur npm de Windows peut être un fichier .cmd. N’accepter que le texte du modèle.
@@ -134,7 +148,7 @@ def profiler(skill_id, toutes=False):
             if i < limite and interruption is None:
                 try:
                     resultat = subprocess.run(
-                        [commande, "smapi", "profile-nlu", "--skill-id", skill_id,
+                        [*commande, "smapi", "profile-nlu", *profil, "--skill-id", skill_id,
                          "--stage", "development", "--locale", "fr-FR", "--utterance", ligne[0]],
                         cwd=chemin.parent, timeout=40, check=True, stdin=subprocess.DEVNULL,
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

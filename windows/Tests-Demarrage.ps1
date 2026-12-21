@@ -8,11 +8,31 @@ function Assert-Demarrage {
     if (-not $Test) { throw "Échec du test de démarrage. $Detail" }
 }
 
+# Un bundle complet se suffit à lui-même. Aucun lancement de Python pendant ce test.
+& {
+    function py.exe { throw 'Lanceur système appelé malgré le Python intégré.' }
+    function Test-Path {
+        param($LiteralPath, $PathType)
+        if ($LiteralPath -eq 'C:\Kit intégré\runtime\python\pythonw.exe') { return $disponible }
+        return $LiteralPath -in @('C:\Kit intégré\pilote\alexa_pc.py', 'C:\Kit intégré\runtime\python',
+                                  'C:\Kit intégré\runtime\python\python.exe')
+    }
+    $disponible = $true
+    Assert-Demarrage ((Find-AlexaPythonw 'C:\Kit intégré') -eq 'C:\Kit intégré\runtime\python\pythonw.exe') 'Python intégré.'
+    $disponible = $false
+    $erreur = ''
+    try { $null = Find-AlexaPythonw 'C:\Kit intégré' } catch { $erreur = $_.Exception.Message }
+    Assert-Demarrage ($erreur -like '*intégré incomplet*') 'Refuser un runtime incomplet.'
+}
+
 $faux = [pscustomobject]@{
     Nom='StudioMaison-Alexa-SID-Fictif'
     Marque='StudioMaison-Alexa v1 | SID-Fictif | C:\Copie test'
     Sid='SID-Fictif'
+    Compte='PC\Fictif'
+    CompteCourt='Fictif'
     Racine='C:\Copie test'
+    PythonIntegre=$null
     Arguments='-B "C:\Copie test\pilote\alexa_pc.py" --automatique'
     Raccourci='C:\Dossier fictif\StudioMaison-Alexa.lnk'
 }
@@ -51,9 +71,14 @@ function Get-AlexaPlanificateur {
     $service | Add-Member ScriptMethod NewTask {
         param($Options)
         $action = [pscustomobject]@{ Type=0; Path=''; WorkingDirectory=''; Arguments='' }
-        $declencheur = [pscustomobject]@{ UserId='' }
+        $declencheur = [pscustomobject]@{ UserId=''; Type=9; Enabled=$true }
         $actions = [pscustomobject]@{ Premier=$action; Count=1 }
-        $declencheurs = [pscustomobject]@{ Premier=$declencheur }
+        $declencheurs = [pscustomobject]@{ Premier=$declencheur; Count=1 }
+        $declencheurs | Add-Member ScriptMethod Item {
+            param($Numero)
+            Assert-Demarrage ($Numero -eq 1) 'Index de déclencheur.'
+            return $this.Premier
+        }
         $actions | Add-Member ScriptMethod Create {
             param($Type)
             Assert-Demarrage ($Type -eq 0) 'Type action.'
@@ -113,7 +138,18 @@ function Assert-DemarrageRefuse {
     Assert-Demarrage ($ancien -eq $script:inscriptions.Count) 'Modification malgré refus.'
 }
 
+function Assert-EtatBureau {
+    param([string]$Source, [bool]$Actif, [bool]$Lisible = $true)
+    $ancien = $script:inscriptions.Count
+    $etat = Get-AlexaEtatBureau
+    Assert-Demarrage ($etat.sourceDemarrage -eq $Source -and $etat.demarrage -eq $Actif -and
+                      $etat.ok -eq $Lisible) "État bureau attendu $Source, reçu $($etat.sourceDemarrage)."
+    Assert-Demarrage ($etat.message -notmatch 'C:\\|SID-Fictif') 'Chemin et identité privés.'
+    Assert-Demarrage ($ancien -eq $script:inscriptions.Count) 'Modification pendant la lecture.'
+}
+
 Assert-Demarrage ((Set-AlexaDemarrage Etat) -like '*désactivé*') 'État initial.'
+Assert-EtatBureau 'aucun' $false
 $null = Set-AlexaDemarrage Activer
 $null = Set-AlexaDemarrage Activer
 $null = Set-AlexaDemarrage Etat
@@ -122,6 +158,38 @@ $serviceTest = $false
 Assert-DemarrageRefuse Activer 'déjà inscrite'
 $serviceTest = $true
 $def = $tacheTest.Definition
+Assert-EtatBureau 'tache' $true
+$faux.PythonIntegre = 'C:\Copie test\runtime\python\pythonw.exe'
+Assert-EtatBureau 'inconnu' $false $false
+Assert-DemarrageRefuse Desactiver 'autre copie'
+$def.Actions.Premier.Path = $faux.PythonIntegre
+Assert-EtatBureau 'tache' $true
+$faux.PythonIntegre = $null
+$def.Actions.Premier.Path = $interpreteur
+$def.Principal.UserId = $faux.Compte
+Assert-EtatBureau 'tache' $true
+$def.Principal.UserId = 'SID-Autre'
+Assert-EtatBureau 'inconnu' $false $false
+Assert-DemarrageRefuse Desactiver 'autre copie'
+$def.Principal.UserId = $faux.CompteCourt
+$def.Triggers.Premier.UserId = $faux.Compte
+Assert-EtatBureau 'tache' $true
+$faux.CompteCourt = $null
+Assert-EtatBureau 'inconnu' $false $false
+$faux.CompteCourt = 'Fictif'
+$def.Triggers.Premier.UserId = $faux.Sid
+$def.Principal.UserId = $faux.Sid
+$def.Triggers.Premier.Enabled = $false
+Assert-EtatBureau 'tache' $false
+Assert-DemarrageRefuse Activer 'désactivée'
+$def.Triggers.Premier.Enabled = $true
+$def.Triggers.Premier.UserId = 'SID-Autre'
+Assert-DemarrageRefuse Desactiver 'autre copie'
+$def.Triggers.Premier.UserId = $faux.Sid
+$def.Actions.Premier.Arguments = '-B "C:\script-inconnu.py"'
+Assert-EtatBureau 'inconnu' $false $false
+Assert-DemarrageRefuse Desactiver 'autre copie'
+$def.Actions.Premier.Arguments = $faux.Arguments
 Assert-Demarrage ($def.Principal.UserId -eq $faux.Sid -and $def.Triggers.Premier.UserId -eq $faux.Sid -and
     $def.Principal.LogonType -eq 3 -and $def.Principal.RunLevel -eq 0) 'Portée de session.'
 Assert-Demarrage ($def.Actions.Premier.Path -eq $interpreteur -and $def.Actions.Premier.Arguments -eq $faux.Arguments -and
@@ -131,13 +199,23 @@ Assert-Demarrage ($def.Settings.ExecutionTimeLimit -eq 'PT0S' -and $def.Settings
     $def.Settings.MultipleInstances -eq 2 -and $def.Settings.RestartCount -ge 1 -and
     $def.Settings.RestartInterval -eq 'PT1M') 'Continuité et redémarrage.'
 $def.Actions.Premier.WorkingDirectory = 'C:\Autre copie'
+Assert-EtatBureau 'inconnu' $false $false
+$def.RegistrationInfo.Description = 'StudioMaison-Alexa v1 | SID-Fictif | C:\Autre copie'
+$def.Actions.Premier.Arguments = '-B "C:\Autre copie\pilote\alexa_pc.py" --automatique'
+Assert-EtatBureau 'autre' $true
+$tacheTest.Enabled = $false
+Assert-EtatBureau 'autre' $false
+$tacheTest.Enabled = $true
 Assert-DemarrageRefuse Activer 'autre copie'
 Assert-DemarrageRefuse Desactiver 'autre copie'
+$def.RegistrationInfo.Description = $faux.Marque
+$def.Actions.Premier.Arguments = $faux.Arguments
 $def.Actions.Premier.WorkingDirectory = $faux.Racine
 $null = Set-AlexaDemarrage Desactiver
 $null = Set-AlexaDemarrage Desactiver
 Assert-Demarrage (($inscriptions -join ',') -eq 'tâche,retirer la tâche') 'Retrait idempotent.'
 $lectureRefusee = $true
+Assert-EtatBureau 'inconnu' $false $false
 Assert-DemarrageRefuse Activer 'vérifier la tâche'
 $lectureRefusee = $false
 $refus = $true
@@ -146,6 +224,13 @@ $null = Set-AlexaDemarrage Activer
 $refus = $false
 $null = Set-AlexaDemarrage Activer
 Assert-Demarrage (($inscriptions -join ',') -eq 'raccourci') 'Conserver le raccourci si le service revient.'
+Assert-EtatBureau 'raccourci' $true
+$lienTest.Description = 'StudioMaison-Alexa v1 | SID-Fictif | C:\Autre copie'
+$lienTest.WorkingDirectory = 'C:\Autre copie'
+$lienTest.Arguments = '-B "C:\Autre copie\pilote\alexa_pc.py" --automatique'
+Assert-EtatBureau 'autre' $true
+$lienTest.WorkingDirectory = $faux.Racine
+$lienTest.Arguments = $faux.Arguments
 $lienTest.Description = 'Autre programme'
 Assert-DemarrageRefuse Activer 'autre copie'
 Assert-DemarrageRefuse Desactiver 'autre copie'

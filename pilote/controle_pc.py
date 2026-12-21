@@ -1,4 +1,5 @@
 """Piloter un seul lecteur Sendspin via Music Assistant. Le salon désigne ici ce PC."""
+import hashlib
 import re
 
 from lambda_function import MEDIA, NAMES, VOLUME, Refus
@@ -17,8 +18,8 @@ def _valeur(intention, nom):
     return valeur.strip()
 
 
-def _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif=None):
-    etat = appel("players/get", player_id=lecteur_id)
+def verifier_destination(etat, lecteur_id, client_natif=None):
+    """Vérifier l’identité et le routage, même pour la simple consultation du lecteur."""
     if (not isinstance(etat, dict) or etat.get("player_id") != lecteur_id
             or etat.get("provider") != "sendspin" or etat.get("type") != "player"
             or not isinstance(etat.get("device_info"), dict)
@@ -40,6 +41,11 @@ def _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif=None):
         raise Refus("Dégroupez le lecteur du PC avant de le commander.")
     if etat.get("active_source") not in (None, lecteur_id):
         raise Refus("La source active ne correspond pas à la file du PC.")
+
+
+def _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif=None):
+    etat = appel("players/get", player_id=lecteur_id)
+    verifier_destination(etat, lecteur_id, client_natif)
     volume = etat.get("volume_level")
     if action not in ("Pause", "Arreter"):
         if type(volume) is not int or not 0 <= volume <= 100:
@@ -51,13 +57,26 @@ def _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif=None):
     return volume
 
 
-def _rechercher(appel, qobuz_id, genre, recherche):
+def _verifier_recherche(qobuz_id, genre, recherche):
+    if (not isinstance(qobuz_id, str) or not re.fullmatch(r"qobuz--[a-zA-Z0-9_-]+", qobuz_id)
+            or genre not in MEDIA.values()):
+        raise Refus("Vérifiez la source Qobuz et le type de recherche.")
+    if (not isinstance(recherche, str) or not recherche.isprintable()
+            or not 1 <= len(recherche.strip()) <= 120 or recherche.strip().isnumeric()
+            or any(c in recherche for c in "/\\:") or recherche.strip().startswith(".")):
+        raise Refus("Donnez un nom de titre, d’artiste, d’album ou de playlist.")
+
+
+def resultats_qobuz(appel, qobuz_id, genre, recherche, limite=8):
+    """Ne proposer que les objets dont l’identité et le fournisseur sont vérifiés."""
+    _verifier_recherche(qobuz_id, genre, recherche)
+    recherche = recherche.strip()
     reponse = appel("music/search", search_query=recherche, media_types=[genre],
-                    providers=[qobuz_id], limit=5)
+                    providers=[qobuz_id], limit=limite)
     choix = reponse.get(genre + "s") if isinstance(reponse, dict) else None
     if not isinstance(choix, list):
         raise Refus("Réponse de recherche Music Assistant invalide.")
-    for resultat in choix:
+    for resultat in choix[:limite]:
         if (not isinstance(resultat, dict) or resultat.get("provider") != qobuz_id
                 or resultat.get("media_type") != genre or resultat.get("is_playable", True) is not True):
             continue
@@ -71,11 +90,22 @@ def _rechercher(appel, qobuz_id, genre, recherche):
                 and any(isinstance(s, dict) and s.get("provider_domain") == "qobuz"
                         and s.get("provider_instance") == qobuz_id and s.get("item_id") == identifiant
                         and s.get("available", True) is True for s in sources)):
-            return uri
+            cle = hashlib.sha256((recherche + "\n" + uri).encode("utf-8")).hexdigest()
+            yield cle, resultat
+
+
+def _rechercher(appel, qobuz_id, genre, recherche, selection=None):
+    limite = 8 if selection is not None else 5
+    for cle, resultat in resultats_qobuz(appel, qobuz_id, genre, recherche, limite):
+        if selection is None or cle == selection:
+            return resultat["uri"]
+    if selection is not None:
+        raise Refus("Cette sélection a changé. Relancez la recherche Qobuz.")
     raise Refus("Aucun résultat disponible sur la source Qobuz de ce PC.")
 
 
-def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_natif=None) -> str:
+def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_natif=None,
+                selection=None) -> str:
     """Interpréter une intention Alexa. Seule la configuration locale désigne la sortie."""
     nom = intention.get("name") if isinstance(intention, dict) else None
     if not isinstance(nom, str) or nom not in NAMES:
@@ -88,11 +118,12 @@ def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_nat
             or type(plafond) is not int or not 1 <= plafond <= 15):
         raise Refus("Vérifiez le lecteur, la source Qobuz et le plafond du PC.")
 
+    if selection is not None and (action not in MEDIA or not isinstance(selection, str)
+                                  or not re.fullmatch("[a-f0-9]{64}", selection)):
+        raise Refus("Sélection Qobuz invalide.")
     if action in MEDIA:
         recherche = _valeur(intention, "recherche")
-        if (not 1 <= len(recherche) <= 120 or recherche.isnumeric()
-                or any(c in recherche for c in "/\\:") or recherche.startswith(".")):
-            raise Refus("Donnez un nom de titre, d’artiste, d’album ou de playlist.")
+        _verifier_recherche(qobuz_id, MEDIA[action], recherche)
     if action == "Volume":
         valeur = _valeur(intention, "niveau")
         if not re.fullmatch(r"[0-9]{1,3}", valeur) or int(valeur) > plafond:
@@ -101,7 +132,7 @@ def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_nat
 
     volume = _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif)
     if action in MEDIA:
-        uri = _rechercher(appel, qobuz_id, MEDIA[action], recherche)
+        uri = _rechercher(appel, qobuz_id, MEDIA[action], recherche, selection)
         # La recherche peut durer plusieurs secondes. Recontrôler la destination avant lecture.
         _verifier_lecteur(appel, lecteur_id, action, plafond, client_natif)
         appel("player_queues/play_media", queue_id=lecteur_id, media=uri, option="replace")

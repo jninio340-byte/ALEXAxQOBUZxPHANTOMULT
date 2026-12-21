@@ -1,5 +1,13 @@
 # Echo Dot, Qobuz et Devialet Phantom Ultimate
 
+## Studio Maison pour Windows
+
+**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
+
+Copiez uniquement l’EXE sur le PC Windows 10 ou 11 x64 du foyer. Choisissez **Installer et ouvrir**. L’assistant réunit le serveur, les comptes, les haut-parleurs et le démarrage automatique. Sur un PC déjà associé, l’application ouvre le tableau de bord. Aucun compte personnel n’est inclus dans le fichier. Les autorisations des fournisseurs sont à valider dans le navigateur.
+
+![Tableau de bord de Studio Maison avec une piste de démonstration](docs/bureau.png)
+
 Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 98 dB depuis un Echo Dot en français. Le pilote permet de demander un titre ou un artiste du catalogue Qobuz, de régler le volume et de déplacer la lecture entre deux pièces.
 
 **État du projet** — Les commandes saisies dans la console Alexa pilotent réellement Qobuz via Music Assistant sur le PC associé. Le microphone, les Echo et les Phantom restent à vérifier.
@@ -95,6 +103,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Application Windows 1.0 | Un seul EXE installe l’interface et ses outils par utilisateur. Un nouvel assistant guide le premier démarrage. La recherche Qobuz, les commandes de lecture, la sortie et les réglages sont accessibles depuis le bureau. | Déploiement sur un profil de test isolé, essai de l’interface avec données fictives, détection du lecteur et recherche Qobuz en lecture seule sur le foyer existant. Les opérations d’installation du serveur et d’écriture sur les comptes sont testées en simulation pour cette version. |
 | Démarrage automatique et lecteur autonome | À l’ouverture de session Windows, le relais reprend la VM du kit, retrouve Music Assistant et lance Sendspin sur la sortie associée. En cas de panne, il recrée le tunnel, met à jour la skill de développement et contrôle la réponse du simulateur. | Écoute Qobuz confirmée sur les haut-parleurs avec le lecteur Web au repos. Perte réelle du tunnel, poursuite de la lecture et retour des commandes Alexa vérifiés. Tâche déclenchée depuis le Planificateur et reprise de VM enregistrée vérifiées. Durée de 2 h 30 et rotation future des accès testées en simulation. |
 | Console Alexa vers Qobuz sur PC | Le [relais de développement](ALEXA-PC.md) associe le compte du simulateur à un seul lecteur Web et une seule source Qobuz. Le plafond de commande est fixé à 5 %. Les lanceurs ouvrent puis ferment le tunnel et rétablissent le service d’origine. | Écoute confirmée sur le PC, commandes de titre, d’album, de pause, de reprise et de piste suivante vérifiées dans la console. Transfert refusé. Arrêt, restauration et relance vérifiés. « Stop » seul ferme maintenant le dialogue avec le relais PC. |
 | Reprise et transfert en français | Le premier modèle confondait deux demandes et en écartait deux autres. Dix exemples supplémentaires couvrent les deux pièces. L’intention intégrée de retour à l’accueil clôt la session sans commande musicale. | [Essais dans la console Amazon](ALEXA.md#résultats-du-21-décembre-2026) — 182 formulations conformes, 10 demandes de contrôle conformes après correction et 36 tests Python locaux réussis. Dans le simulateur Amazon, « stop » seul a produit une erreur de communication à deux reprises. |

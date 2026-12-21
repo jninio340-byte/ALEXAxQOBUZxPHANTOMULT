@@ -11,14 +11,27 @@ $ErrorActionPreference = 'Stop'
 function Get-AlexaDemarrage {
     $racine = Split-Path -Parent $PSScriptRoot
     $scriptPC = Join-Path $racine 'pilote\alexa_pc.py'
+    $runtime = Join-Path $racine 'runtime\python'
+    $pythonIntegre = if (Test-Path -LiteralPath $runtime -PathType Container) { Join-Path $runtime 'pythonw.exe' }
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $compte = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    # Le Planificateur peut conserver le nom court pour Principal et le nom qualifié
+    # pour le déclencheur. N’accepter le nom court que si Windows le résout au même SID.
+    $court = ($compte -split '\\')[-1]
+    try {
+        $reference = [Security.Principal.NTAccount]::new($court)
+        if ($reference.Translate([Security.Principal.SecurityIdentifier]).Value -ne $sid) { $court = $null }
+    } catch { $court = $null }
     $startup = [Environment]::GetFolderPath('Startup')
     if (-not $startup) { throw 'Dossier Démarrage introuvable pour cet utilisateur.' }
     return [pscustomobject]@{
         Nom = "StudioMaison-Alexa-$sid"
         Sid = $sid
+        Compte = $compte
+        CompteCourt = $court
         Marque = "StudioMaison-Alexa v1 | $sid | $racine"
         Racine = $racine
+        PythonIntegre = $pythonIntegre
         Arguments = '-B "' + $scriptPC + '" --automatique'
         Raccourci = Join-Path $startup 'StudioMaison-Alexa.lnk'
         Temoin = Join-Path $env:LOCALAPPDATA 'StudioMaison\Alexa\pc\demarrage-tache.txt'
@@ -26,9 +39,19 @@ function Get-AlexaDemarrage {
 }
 
 function Find-AlexaPythonw {
+    param([string]$Racine = (Split-Path -Parent $PSScriptRoot))
     # Une tâche de session ne dépend pas du PATH, du répertoire courant ni d'un venv actif.
-    if (-not (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'pilote\alexa_pc.py') -PathType Leaf)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Racine 'pilote\alexa_pc.py') -PathType Leaf)) {
         throw 'Fichier pilote\alexa_pc.py absent. Vérifiez le dossier du projet.'
+    }
+    $runtime = Join-Path $Racine 'runtime\python'
+    if (Test-Path -LiteralPath $runtime -PathType Container) {
+        $embarque = Join-Path $runtime 'pythonw.exe'
+        if (-not (Test-Path -LiteralPath $embarque -PathType Leaf) -or
+            -not (Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {
+            throw 'Python intégré incomplet. Réinstallez Studio Maison.'
+        }
+        return $embarque
     }
     $python = & py.exe -3 -I -B -c "import json,sys; assert sys.version_info >= (3,11); print(json.dumps(sys.executable))" 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $python) { throw 'Python 3.11 ou plus récent est requis.' }
@@ -97,18 +120,67 @@ function Assert-AlexaProprietaire {
     param($Config, $Tache, $Lien)
     if ($Tache) {
         $definition = $Tache.Definition
+        if ($definition.Actions.Count -ne 1 -or $definition.Triggers.Count -ne 1) {
+            throw 'Tâche modifiée. Aucun changement.'
+        }
         $action = $definition.Actions.Item(1)
+        $declencheur = $definition.Triggers.Item(1)
+        $identites = @($Config.Sid, $Config.Compte, $Config.CompteCourt) | Where-Object { $_ }
         if ($definition.RegistrationInfo.Description -ne $Config.Marque -or
-            $definition.Actions.Count -ne 1 -or $action.Type -ne 0 -or
+            $definition.Principal.UserId -notin $identites -or $definition.Principal.LogonType -ne 3 -or
+            $definition.Principal.RunLevel -ne 0 -or $declencheur.Type -ne 9 -or
+            $declencheur.UserId -notin $identites -or $action.Type -ne 0 -or
+            -not [IO.Path]::IsPathRooted($action.Path) -or
+            ($Config.PythonIntegre -and $action.Path -ne $Config.PythonIntegre) -or
             [IO.Path]::GetFileName($action.Path) -ne 'pythonw.exe' -or
             $action.WorkingDirectory -ne $Config.Racine -or $action.Arguments -ne $Config.Arguments) {
             throw 'La tâche appartient à une autre copie ou a été modifiée. Aucun changement.'
         }
     }
     if ($Lien -and ($Lien.Description -ne $Config.Marque -or
+         -not [IO.Path]::IsPathRooted($Lien.TargetPath) -or
+         ($Config.PythonIntegre -and $Lien.TargetPath -ne $Config.PythonIntegre) -or
          [IO.Path]::GetFileName($Lien.TargetPath) -ne 'pythonw.exe' -or
          $Lien.WorkingDirectory -ne $Config.Racine -or $Lien.Arguments -ne $Config.Arguments)) {
         throw 'Ce raccourci appartient à une autre copie ou a été modifié. Aucun changement.'
+    }
+}
+
+function Get-AlexaEtatBureau {
+    # Lire l'inscription elle-même avant son témoin, qui appartient parfois à une autre copie.
+    try {
+        $config = Get-AlexaDemarrage
+        $plan = Get-AlexaPlanificateur
+        $tache = Get-AlexaTache $plan $config
+        $lien = Get-AlexaRaccourci $config
+        if ($tache -and $lien) { throw 'Conflit de démarrage.' }
+        if (-not ($tache -or $lien)) {
+            if (-not $plan -or (Get-AlexaTemoin $config)) { throw 'État non confirmé.' }
+            return [pscustomobject]@{ ok=$true; demarrage=$false; sourceDemarrage='aucun'
+                message='Démarrage automatique désactivé.' }
+        }
+        $racine = if ($tache) { $tache.Definition.Actions.Item(1).WorkingDirectory } else { $lien.WorkingDirectory }
+        if (-not [IO.Path]::IsPathRooted($racine)) { throw 'Emplacement non confirmé.' }
+        $autre = $racine -ne $config.Racine
+        if ($autre) {
+            $config = $config.PSObject.Copy()
+            $config.Racine = $racine
+            # Ne pas accéder au système de fichiers de l’autre copie.
+            $config.PythonIntegre = $null
+            $config.Marque = "StudioMaison-Alexa v1 | $($config.Sid) | $racine"
+            $config.Arguments = '-B "' + $racine.TrimEnd('\') + '\pilote\alexa_pc.py" --automatique'
+        } else {
+            $null = Get-AlexaTemoin $config
+        }
+        Assert-AlexaProprietaire $config $tache $lien
+        $actif = -not $tache -or ($tache.Enabled -and $tache.Definition.Triggers.Item(1).Enabled)
+        $source = if ($autre) { 'autre' } elseif ($tache) { 'tache' } else { 'raccourci' }
+        $message = if ($actif) { 'Démarrage automatique activé.' } else { 'Démarrage automatique désactivé.' }
+        if ($autre) { $message += ' Une autre copie de Studio Maison gère cette inscription.' }
+        return [pscustomobject]@{ ok=$true; demarrage=$actif; sourceDemarrage=$source; message=$message }
+    } catch {
+        return [pscustomobject]@{ ok=$false; demarrage=$false; sourceDemarrage='inconnu'
+            message='Démarrage non vérifiable. Contrôlez les inscriptions existantes dans Windows.' }
     }
 }
 
@@ -187,14 +259,15 @@ function Set-AlexaDemarrage {
             }
             Assert-AlexaProprietaire $config $tache $lien
         }
-        if (($tache -and (-not $tache.Enabled -or $tache.Definition.Actions.Item(1).Path -ne $pythonw)) -or
+        if (($tache -and (-not $tache.Enabled -or -not $tache.Definition.Triggers.Item(1).Enabled -or
+                          $tache.Definition.Actions.Item(1).Path -ne $pythonw)) -or
               ($lien -and $lien.TargetPath -ne $pythonw)) {
             throw 'Entrée désactivée ou interpréteur différent. Désactivez puis réactivez le démarrage.'
         }
         Set-AlexaTemoin $config ([bool]$tache)
     }
     if ($tache) {
-        if (-not $tache.Enabled) { return 'Tâche présente mais désactivée.' }
+        if (-not $tache.Enabled -or -not $tache.Definition.Triggers.Item(1).Enabled) { return 'Tâche présente mais désactivée.' }
         return "Démarrage actif par tâche planifiée pour cet utilisateur."
     }
     if ($lien) { return 'Démarrage actif par raccourci utilisateur StudioMaison-Alexa.lnk.' }
