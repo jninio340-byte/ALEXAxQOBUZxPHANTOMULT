@@ -32,6 +32,21 @@ function Get-ValeurOption {
 }
 
 # Ces fonctions remplacent uniquement les interfaces externes du script importé.
+function Get-Service {
+    param($Name, $ErrorAction)
+    if ($Name -ne 'VBoxSDS') { throw 'Service inattendu.' }
+    if ($script:modeService) { [pscustomobject]@{StartType=$script:modeService; Status='Stopped'} }
+}
+
+foreach ($modeService in @($null, 'Manual', 'Automatic', 'Disabled')) {
+    $refus = $false
+    try { Assert-VBoxService } catch {
+        if ($_.Exception.Message -notlike '*VBoxSDS*Manuel*') { throw }
+        $refus = $true
+    }
+    Assert-Studio ($refus -eq ($modeService -eq 'Disabled')) 'Diagnostic du service VirtualBox.'
+}
+
 function Get-ActiveBridges {
     return [pscustomobject]@{ Alias = 'Ethernet 3'; Bridge = 'Carte fictive 1'; Index = 42 }
 }

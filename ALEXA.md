@@ -1,0 +1,65 @@
+# Vérifier les commandes françaises dans la console Alexa
+
+## Préparer le kit sur le PC
+
+À la racine du dépôt, lancez cette commande avec Python 3.11 ou plus récent. Sous macOS ou Linux, remplacez `py -3` par `python3`.
+
+```powershell
+py -3 -B pilote/alexa_console.py
+```
+
+Le programme affiche le chemin d’un nouveau dossier sous `%LOCALAPPDATA%\StudioMaison\Alexa` sur Windows, ou `~/.local/share/StudioMaison/Alexa` sur les autres systèmes. Chaque exécution conserve les essais précédents. Aucun compte n’est nécessaire pour produire ce kit. Les colonnes d’observation de `tests.csv` sont vides au départ.
+
+## Tester le texte sans déclencher de lecture
+
+1. Dans la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask), créez une skill **Custom**, en **French (FR)**, avec **Provision your own**. Utilisez une skill de développement dédiée pour préserver les réglages des autres foyers.
+2. Dans **Build → Custom → JSON Editor**, collez le contenu de `fr-FR.json`. Enregistrez avec **Save**, lancez **Build skill** ou **Build Model** puis attendez la fin de la compilation. [Guide Amazon du modèle d’interaction](https://developer.amazon.com/en-US/docs/alexa/custom-skills/create-the-interaction-model-for-your-skill.html).
+3. Ouvrez **Build → Evaluate Model → Utterance Profiler**. Selon le [guide Amazon du profileur](https://developer.amazon.com/en-US/docs/alexa/custom-skills/test-utterances-and-improve-your-interaction-model.html), ce test interprète le texte sans appeler le service de la skill. Il peut donc être effectué avant la création de la fonction Lambda et avant la liaison du compte Home Assistant.
+4. Ouvrez `tests.csv` en UTF-8 avec le séparateur point-virgule. Les 26 premières phrases couvrent chacune une commande. Les suivantes complètent les 172 formulations du modèle. Copiez une phrase à la fois, sans « Alexa » ni « studio maison », puis cliquez sur **Submit**.
+
+| Phrase à coller | Intention attendue | Champ | Valeur |
+| --- | --- | --- | --- |
+| joue au salon l'artiste lila orme | `ArtisteSalon` | `recherche` | `lila orme` |
+| règle le volume de la cuisine à cinq pour cent | `VolumeCuisine` | `niveau` | `5` |
+| transfère la musique dans la cuisine | `TransfererCuisine` | | |
+
+5. Pour chaque essai, reportez dans les trois dernières colonnes l’intention **sélectionnée** par Amazon, le nom du champ et la valeur obtenue. Conservez les cases de champ et de valeur vides pour une commande sans paramètre. Si aucune intention n’est sélectionnée, inscrivez `aucune` dans **Intention observée**. Laissez les trois cases vides uniquement pour les phrases non testées. Ne copiez aucun journal de compte.
+6. Enregistrez dans le même format CSV. Depuis la racine du dépôt, remplacez le chemin d’exemple et lancez le bilan.
+
+```powershell
+py -3 -B pilote/alexa_console.py --bilan "C:\chemin\vers\tests.csv"
+```
+
+Le bilan indique séparément les résultats conformes, les écarts et les observations manquantes. La comparaison tolère les majuscules dans les valeurs recherchées. Elle tient compte des accents, du nom exact de l’intention et du champ. Les numéros de ligne incluent l’en-tête du CSV. Le code de sortie vaut `0` pour un relevé complet et conforme, `1` pour un écart ou des observations manquantes, `2` pour un fichier inexploitable. Si le modèle évolue, regénérez le kit et reprenez les tests sur la nouvelle version.
+
+Ces résultats concernent les phrases écrites et les observations saisies. Pour vérifier la généralisation, essayez aussi des variantes libres comme « Peux-tu mettre la musique du salon en pause ? ». Notez séparément les intentions inattendues avant d’enrichir le modèle.
+
+## Automatiser les essais de texte avec ASK CLI
+
+Amazon a [retiré NLU Evaluation et son API](https://developer.amazon.com/en-US/docs/alexa/ask-overviews/deprecated-features.html). Le CSV est un relevé local. Pour éviter la saisie manuelle, le script sait interroger l’[API Utterance Profiler](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) au moyen de la [commande officielle `ask smapi profile-nlu`](https://developer.amazon.com/en-US/docs/alexa/smapi/ask-cli-command-reference.html#profile-nlu). Chaque phrase fait l’objet d’une requête indépendante sur le modèle de développement `fr-FR`, sans déclencher de fonction Lambda.
+
+Après compilation du modèle, utilisez cette option uniquement si **ASK CLI est installé et son profil par défaut déjà authentifié** sur le bon compte développeur. Remplacez l’identifiant fictif par celui de la skill concernée. Laissez ASK gérer ses autorisations. Aucun jeton ni mot de passe n’est à saisir dans le script.
+
+Sur Windows, le programme cherche d’abord `ask` dans le PATH, puis l’installation privée ci-dessous. Sur un autre PC, si le CLI manque et que Node.js est présent, ces commandes PowerShell installent le [CLI d’Amazon](https://github.com/alexa/ask-cli) dans le profil Windows et ouvrent sa configuration. Le test du modèle seul ne nécessite pas de déploiement AWS. Vérifiez le compte développeur avant toute autorisation.
+
+```powershell
+$outils = Join-Path $env:LOCALAPPDATA 'StudioMaison\Alexa\outils'
+npm.cmd install --prefix "$outils" --save-exact --ignore-scripts ask-cli@2.30.7
+& "$outils\node_modules\.bin\ask.cmd" configure
+```
+
+Une fois le profil configuré, exécutez le test depuis la racine du dépôt.
+
+```powershell
+py -3 -B pilote/alexa_console.py --profiler amzn1.ask.skill.EXEMPLE
+```
+
+Cette commande envoie à Amazon les 26 premières phrases fictives du modèle local, soit une par commande. Pour tester les 172 phrases, ajoutez `--toutes` à la commande. Cette seconde exécution reprend les essais depuis le début. Les commandes de préparation et de bilan sans `--profiler` restent hors ligne.
+
+Chaque exécution crée un nouveau `tests.csv` hors du dépôt. Le script relève uniquement l’intention sélectionnée, le champ et sa valeur. En cas d’erreur d’ASK CLI ou de réponse inexploitable, il cesse les envois et conserve les observations déjà obtenues. En cas de limitation du service, attendez avant de relancer. Avec `--profiler`, le code de sortie concerne la série demandée. Pour les 26 premières phrases conformes, il vaut `0` et le compte rendu indique encore 146 phrases sans observation. Le bilan séparé avec `--bilan` vérifie toujours la totalité du corpus.
+
+## Passer aux essais vocaux
+
+La reconnaissance au microphone demande un essai distinct. L’onglet **Test** de la console et les appareils Echo peuvent appeler le service et agir sur de vraies enceintes. Gardez le volume bas et vérifiez la destination. Le [guide Amazon des essais](https://developer.amazon.com/en-US/blogs/alexa/alexa-skills-kit/2021/12/how-to-test-your-alexa-skills-on-developer-console) décrit le simulateur vocal et les essais sur appareil.
+
+Pour cette étape, consultez les sections 3 et 4 de `INSTALLATION.md` dans le dépôt. Le fichier `lambda.zip` contient uniquement `lambda_function.py` à la racine, selon les [instructions AWS pour Python](https://docs.aws.amazon.com/fr_fr/lambda/latest/dg/python-package.html). Le gestionnaire est `lambda_function.lambda_handler`. Configurez le déclencheur et les variables propres à ce foyer dans AWS. Le kit ne déploie rien et ne contient aucun identifiant du foyer.

@@ -12,6 +12,12 @@ FICHIERS = {
     "/": ("simulateur.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/foyer.html": ("foyer.html", "text/html"),
+    "/foyer.js": ("foyer.js", "text/javascript"),
+    "/foyer.css": ("foyer.css", "text/css"),
+    "/fr-FR.json": ("fr-FR.json", "application/json"),
+    "/ALEXA.md": ("../ALEXA.md", "text/plain"),
+    "/DEVIALET.md": ("../DEVIALET.md", "text/plain"),
 }
 
 
@@ -59,7 +65,12 @@ class Interface(BaseHTTPRequestHandler):
         if self.path not in FICHIERS:
             return self.repondre(404)
         nom, mime = FICHIERS[self.path]
-        self.repondre(200, Path(__file__).with_name(nom).read_bytes(), mime)
+        # Seuls les chemins constants ci-dessus sont servis. Aucun profil n’est envoyé au serveur.
+        try:
+            contenu = (Path(__file__).parent / nom).read_bytes()
+        except OSError:
+            return self.repondre(404)
+        self.repondre(200, contenu, mime)
 
     def do_POST(self):
         if (self.headers.get("Host") != self.server.hote
@@ -104,17 +115,19 @@ def main():
     parser = argparse.ArgumentParser(description="Simuler un salon et une cuisine sans matériel.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="lire un scénario dans le terminal")
-    modes.add_argument("--sans-navigateur", action="store_true", help="ouvrir le lien manuellement")
+    modes.add_argument("--foyer", action="store_true", help="ouvrir la configuration d’un foyer")
+    parser.add_argument("--sans-navigateur", action="store_true", help="ouvrir le lien manuellement")
     options = parser.parse_args()
     if options.demo:
         demo()
         return
     with Serveur() as serveur:
-        print("Studio maison • Simulation locale sans son")
-        print(f"Ouvrez {serveur.url}/ sur cet ordinateur.", flush=True)
+        url = serveur.url + ("/foyer.html" if options.foyer else "/")
+        print("Studio maison • " + ("Configuration du foyer" if options.foyer else "Simulation locale sans son"))
+        print(f"Ouvrez {url} sur cet ordinateur.", flush=True)
         print("Pour arrêter, revenez ici et appuyez sur Ctrl+C.")
         if not options.sans_navigateur:
-            webbrowser.open(serveur.url + "/")
+            webbrowser.open(url)
         try:
             serveur.serve_forever()
         except KeyboardInterrupt:

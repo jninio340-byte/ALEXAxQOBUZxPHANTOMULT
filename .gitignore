@@ -18,6 +18,9 @@ secrets.yml
 *.p12
 *.pfx
 *.log
+studio-maison-*.json
+tests.csv
+lambda.zip
 
 # Fichiers propres à la machine
 .DS_Store

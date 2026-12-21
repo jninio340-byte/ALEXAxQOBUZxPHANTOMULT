@@ -63,6 +63,14 @@ function Find-VBox {
     }
 }
 
+function Assert-VBoxService {
+    # Un service en mode manuel peut être arrêté tant que VBoxManage n'a pas démarré.
+    $service = Get-Service -Name VBoxSDS -ErrorAction SilentlyContinue
+    if ($service -and $service.StartType -eq 'Disabled') {
+        throw 'Le service VirtualBox VBoxSDS est désactivé. Sur votre PC personnel, vérifiez le service Oracle dans Services Windows, réglez son démarrage sur Manuel et relancez. Aucun service modifié par le lanceur.'
+    }
+}
+
 function Install-VBox {
     param([string]$Folder)
     Write-Host 'Installation de VirtualBox. Validez la demande Windows si elle concerne le logiciel attendu.'
@@ -359,7 +367,10 @@ function Start-StudioInstall {
     if (-not $hasVm -and $drive.Free -lt 8GB) { throw 'Libérez au moins 8 Go pour ce kit avec son téléchargement et ses fichiers de travail.' }
     if (-not $hasVm -and $drive.Free -lt 35GB) { Write-Warning 'Surveillez la place disponible. Le disque dynamique de la VM peut grossir.' }
     if ($Diagnostic) {
-        if ($script:VBox) { Select-StudioBridge | Format-List | Out-Host }
+        if ($script:VBox) {
+            Assert-VBoxService
+            Select-StudioBridge | Format-List | Out-Host
+        }
         Write-Host 'Diagnostic terminé. Aucun logiciel installé, aucune VM créée ou démarrée.'
         return
     }
@@ -372,6 +383,7 @@ function Start-StudioInstall {
             Install-VBox $folder
             $script:VBox = Find-VBox
         }
+        Assert-VBoxService
         $version = Invoke-VBox @('--version')
         if ($version -notmatch '^7\.') { throw "VirtualBox 7.x attendu. Version trouvée : $version. Aucune VM modifiée." }
         $mac = Start-StudioVM $folder $VmName

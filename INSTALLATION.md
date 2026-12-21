@@ -11,6 +11,16 @@ Ce dossier accompagne l’étude de faisabilité. Il contient un modèle frança
 
 Un seul Echo Dot suffit pour désigner les deux zones s’il entend la commande. Le programme ignore la pièce du microphone. Pour d’autres noms, modifier les phrases du modèle et les libellés de réponse dans le code. Garder les identifiants internes des intentions et des variables, puis reconstruire le modèle. Les noms d’entités ci-dessus sont fictifs.
 
+## Assistant de configuration des foyers
+
+Depuis la copie locale, ouvrez `Configurer-foyer.cmd` sous Windows ou `pilote/foyer.html` dans le navigateur. Vous pouvez aussi lancer `py -3 -B pilote/simulateur.py --foyer` pour ouvrir l’assistant sur la boucle locale. Fermez alors le serveur avec **Ctrl+C** après utilisation. Les profils sont créés et lus dans le navigateur.
+
+1. **Foyer** — Donnez un nom sans adresse personnelle. Choisissez le PC si vous n’avez pas les enceintes. Il est possible de reprendre le profil plus tard.
+2. **Musique** — Vérifiez l’adresse de Home Assistant sur la console de votre VM. L’assistant accepte `http://homeassistant.local`, `http://localhost` et les adresses IPv4 privées en HTTP, ports 80 et 8123. Ouvrez uniquement le serveur de votre foyer. Si l’application Music Assistant est déjà démarrée, ouvrez-la puis rattachez le serveur existant dans l’intégration. Saisissez les identifiants Qobuz dans Music Assistant uniquement. Cochez l’écoute après avoir entendu un titre de cette source.
+3. **Enceintes** — En mode PC, vérifiez la sortie Windows. En mode Phantom, entrez deux entités Music Assistant distinctes. Les plafonds proposés pour la skill démarrent à 5 % et sont réglables de 1 à 15 % dans l’assistant. Avant la première lecture, vérifiez le volume réel dans les deux pièces. Suivez les [essais sur place](DEVIALET.md).
+4. **Alexa** — Les [tests du modèle français](ALEXA.md) sont indépendants des enceintes. Avec les deux zones, vous pouvez préparer en plus l’identifiant de la skill et le domaine HTTPS public du foyer. Seule la syntaxe est vérifiée. Le domaine doit appartenir au foyer et être vérifié avant toute utilisation avec des jetons.
+5. **Récapitulatif** — Enregistrez le profil JSON dans un dossier privé. Pour reprendre, utilisez **Ouvrir un profil**. Pour une autre installation, choisissez **Nouveau foyer**. L’export Lambda produit un autre JSON contenant les six variables de la section 4, à reporter dans la fonction dédiée au foyer. Aucun compte n’est créé, aucun service n’est déployé par cet export. Gardez les deux fichiers hors du dépôt et des dossiers partagés.
+
 ## Installation assistée sur Windows
 
 Cette étape installe le serveur et permet un essai d’écoute réelle. Elle est indépendante du développement de la skill Alexa, du simulateur et des services AWS. Le [mode d’emploi court](LIRE-AVANT.txt) décrit les manipulations dans le navigateur.
@@ -37,6 +47,8 @@ Réglez Windows à faible volume. Recherchez un album absent des favoris, vérif
 Le menu **2** ouvre l’application déjà installée, **3** ses sources, **4** le réglage de l’appareil et **5** les intégrations Home Assistant. Les liens directs peuvent varier selon les versions. Vous pouvez toujours passer par la barre latérale de Home Assistant. **Q** quitte le lanceur. Pour arrêter la VM, utilisez le menu d’arrêt de Home Assistant. Le prochain lancement reprend la machine existante. Pour une installation interrompue en cours de création, le lanceur s’arrête si les marqueurs d’identité et de configuration manquent. N’effacez pas le disque pour contourner ce contrôle.
 
 ### Vérifications techniques
+
+Si VirtualBox est déjà installé et que le diagnostic signale `VBoxSDS` désactivé, vérifiez le service Oracle VirtualBox dans **Services** sous Windows. Sur un PC personnel où vous administrez VirtualBox, réglez ce service sur **Manuel** puis relancez. Le lanceur ne modifie pas les services. Une VM déjà créée par ce kit est reprise via son identifiant et son disque. Une installation sur un second PC de développement ne nécessite pas de deuxième VM sur le même réseau.
 
 Le contrôle local `powershell.exe -NoProfile -File .\windows\Studio-Maison.ps1 -Diagnostic` ne démarre pas la VM. Le script du projet est non signé. Windows peut marquer les fichiers extraits comme provenant d’Internet. Si Windows bloque le script, vérifiez sa provenance et les règles de votre PC. Sur votre propre PC, après vérification des sources, vous pouvez ouvrir **Propriétés** du ZIP téléchargé, choisir **Débloquer** si proposé et extraire à nouveau le dossier avant de lancer le kit. Sur un PC géré, respectez la politique de votre organisation. L’[installation manuelle officielle](https://www.home-assistant.io/installation/windows/) est aussi possible. Le lanceur utilise une politique RemoteSigned limitée à son processus et ne modifie pas la configuration permanente.
 

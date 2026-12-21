@@ -2,9 +2,17 @@
 
 Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 98 dB depuis un Echo Dot en français. Le pilote permet de demander un titre ou un artiste du catalogue Qobuz, de régler le volume et de déplacer la lecture entre deux pièces.
 
-**État du projet • prototype à tester sur les enceintes.** Les 23 tests hors ligne passent avec des lecteurs simulés. La compilation chez Amazon, la reconnaissance sur Echo et le comportement des deux zones sur le réseau du foyer restent à vérifier.
+**État du projet** — Le simulateur fonctionne sans compte. Home Assistant OS et le serveur Music Assistant ont démarré sous Windows. L’écoute Qobuz, la reconnaissance chez Amazon et les essais sur Phantom nécessitent encore une validation séparée.
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
+
+## Configurer un foyer
+
+Sous Windows, ouvrez [Configurer-foyer.cmd](Configurer-foyer.cmd) dans votre copie du projet. Sur les autres systèmes, ouvrez [pilote/foyer.html](pilote/foyer.html) depuis le dossier local ou lancez `python3 -B pilote/simulateur.py --foyer`. L’assistant fonctionne sans compte et garde vos réglages en mémoire jusqu’à l’export.
+
+1. Choisissez **Sur ce PC** pour commencer sans enceinte. Suivez les liens de l’étape **Musique** pour connecter Qobuz dans Music Assistant et activer le lecteur du navigateur.
+2. Pour tester la compréhension du français, utilisez le [kit Alexa](ALEXA.md). Le profileur peut tester les phrases écrites avant la liaison avec le foyer.
+3. Enregistrez le profil hors du dépôt. Lorsque vous aurez le matériel, rouvrez-le, choisissez **Sur les Phantom** et suivez le [protocole d’écoute dans les deux pièces](DEVIALET.md). Les réglages du profil ne changent aucune enceinte à distance.
 
 ## Reprendre le développement sur un autre PC
 
@@ -18,7 +26,7 @@ Depuis votre copie Git, double-cliquez sur [Installer-Studio.cmd](Installer-Stud
 
 [Instructions courtes](LIRE-AVANT.txt) · [Détails et dépannage](INSTALLATION.md#installation-assistée-sur-windows)
 
-Le lancement requiert un PC Windows x64 compatible, Internet pour les téléchargements et le streaming, ainsi qu’un abonnement Qobuz actif. Les autorisations Windows, la création du compte local et la connexion à Qobuz se font sur le PC. Les essais de cette installation sur Windows et sur le compte réel restent à réaliser.
+Le lancement requiert un PC Windows x64 compatible, Internet pour les téléchargements et le streaming, ainsi qu’un abonnement Qobuz actif. Les autorisations Windows, la création du compte local et la connexion à Qobuz se font sur le PC. Si le serveur existe déjà, ouvrez-le directement et réutilisez-le.
 
 ## Essayer sans matériel
 
@@ -81,6 +89,9 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Assistant de configuration et essais physiques | Cinq étapes permettent de préparer le lecteur PC ou les deux zones, d’enregistrer un profil par foyer et d’exporter les variables Lambda. Le [guide Devialet](DEVIALET.md) décrit les mesures à relever sur place. | Parcours PC et Phantom, refus de doublons et de plafonds excessifs, export et réouverture vérifiés dans le navigateur. Aucun test matériel sur les Phantom. |
+| Tests français pour Alexa | Le [kit de test](ALEXA.md) produit le modèle, la fonction Lambda et un relevé de 172 phrases. Le mode en ligne permet d’interroger le profileur de développement pour 26 ou 172 phrases. | 35 tests Python locaux au total, dont des réponses Amazon simulées. La compilation, les résultats du profileur Amazon et le microphone restent à vérifier séparément. |
+| Installation sur Windows | Le lanceur signale un service VirtualBox désactivé avant la création de la VM. Le guide explique comment reprendre une installation existante. | Diagnostic Windows et deux suites PowerShell réussis. Démarrage réel de Home Assistant OS 18.4 et de Music Assistant 2.11.1 vérifié. Le serveur seul ne confirme aucune écoute. |
 | Reprise sur un second PC | La branche `main` réunit le simulateur et le lanceur Windows. Une nouvelle copie récupère les deux avec le guide de reprise, sans devoir retrouver les branches précédentes. | Sous Windows, 23 tests Python, démonstration du simulateur et deux suites de simulation PowerShell réussis. L’installation de la VM et l’écoute réelle restent à valider. |
 | Installation assistée sur Windows | Le lanceur prépare une VM de 4 Go et 2 processeurs, contrôle le téléchargement de Home Assistant OS, configure le réseau en pont, ouvre le serveur puis l’assistant Music Assistant. Chaque foyer crée son compte Home Assistant et connecte son propre abonnement Qobuz. | Téléchargement et extraction du vrai VDI vérifiés. Création et reprise de VM, choix entre plusieurs réseaux, premier accueil, refus et liens testés par simulation PowerShell sous Linux. Les 23 tests Python passent. Tests Windows et lecture réelle à faire. |
 | Simulateur local | Le [moteur](pilote/simulation.py) interprète le texte, appelle le relais existant et remplace Home Assistant par deux lecteurs fictifs. Le [serveur local](pilote/simulateur.py) affiche les pièces, les pistes, le volume et les refus. Aucun réglage à déployer. | 14 tests du relais et 9 [tests du simulateur](pilote/test_simulation.py), dont les 172 formulations avec et sans invocation. Parcours vérifié sur Chromium en largeur ordinateur et mobile. |

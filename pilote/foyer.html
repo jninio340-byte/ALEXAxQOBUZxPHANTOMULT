@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta name="referrer" content="no-referrer">
+  <title>Configurer un foyer · Studio maison</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="foyer.css">
+  <script defer src="foyer.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 14v4m6-10v16M16 3v26m7-21v16m6-10v4"/></svg>
+      <strong>Studio maison</strong>
+      <input type="file" id="profil" accept=".json,application/json" hidden>
+      <button id="ouvrir" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a1 1 0 0 1 1-1h5l3 3h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>
+        Ouvrir un profil
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Configurer un foyer</h1>
+    <p class="lead">Préparez l’écoute sur ce PC, puis ajoutez vos enceintes et Alexa.</p>
+    <noscript>Activez JavaScript dans votre navigateur pour configurer ce foyer.</noscript>
+    <form autocomplete="off" novalidate>
+      <nav aria-label="Étapes de configuration">
+        <button type="button" aria-current="step"><span>1</span>Foyer</button>
+        <button type="button"><span>2</span>Musique</button>
+        <button type="button"><span>3</span>Enceintes</button>
+        <button type="button"><span>4</span>Alexa</button>
+        <button type="button"><span>5</span>Récapitulatif</button>
+      </nav>
+      <div class="pages">
+        <p id="erreur" role="alert" hidden></p>
+        <section>
+          <h2 tabindex="-1">Votre installation</h2>
+          <label for="nom">Nom du foyer</label>
+          <input id="nom" value="Maison" maxlength="50" required>
+          <fieldset>
+            <legend>Où voulez-vous écouter la musique ?</legend>
+            <label class="choice">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="24" rx="2"/><path d="M6 33 2 37q-1 1 1 1h42q2 0 1-1l-4-4M21 33h6"/></svg>
+              <span><strong>Sur ce PC</strong>Tester Qobuz avec les haut-parleurs de Windows.</span>
+              <input id="pc" type="radio" name="sortie" value="pc" checked>
+            </label>
+            <label class="choice">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="2" width="30" height="44" rx="3"/><circle cx="24" cy="13" r="4.5"/><circle cx="24" cy="32" r="8"/></svg>
+              <span><strong>Sur les Phantom</strong>Configurer la paire du salon et la cuisine.</span>
+              <input id="phantom" type="radio" name="sortie" value="phantom">
+            </label>
+          </fieldset>
+        </section>
+        <section hidden>
+          <h2 tabindex="-1">Musique sur le PC</h2>
+          <label for="serveur">Adresse locale de Home Assistant</label>
+          <input id="serveur" type="url" required spellcheck="false" aria-describedby="aideServeur" value="http://homeassistant.local" maxlength="64">
+          <p id="aideServeur" class="hint">Vérifiez l’adresse de votre serveur ou de la VM avant de l’ouvrir. Pour une première installation, lancez <b>Installer-Studio.cmd</b> dans le dossier du projet.</p>
+          <ol>
+            <li><a data-path="/" target="_blank" rel="noopener noreferrer">Ouvrez Home Assistant</a> et terminez l’accueil. Puis <a data-path="/_my_redirect/config_flow_start/?domain=music_assistant" target="_blank" rel="noopener noreferrer">ajoutez Music Assistant</a> et installez l’application officielle.</li>
+            <li>Dans <a data-path="/app/d5369777_music_assistant" target="_blank" rel="noopener noreferrer">Music Assistant</a>, choisissez l’expérience complète. Ouvrez <b>Paramètres → Musique</b> et ajoutez Qobuz. Saisissez vos identifiants uniquement dans cette application.</li>
+            <li>Dans <b>Lecteurs</b>, activez <b>Lire sur cet appareil</b>. Sélectionnez <b>Cet appareil</b>, baissez le volume Windows et lancez un titre Qobuz. Gardez cet onglet ouvert.</li>
+          </ol>
+          <label class="check"><input type="checkbox" id="ecoute">J’ai entendu le morceau Qobuz sur ce PC (facultatif).</label>
+        </section>
+        <section hidden>
+          <h2 tabindex="-1">Vos enceintes</h2>
+          <div id="sortiePC">
+            <p>Pour l’instant, le lecteur Web de Music Assistant utilise la sortie audio de Windows.</p>
+            <ol>
+              <li>Dans les réglages Son de Windows, sélectionnez les haut-parleurs du PC.</li>
+              <li>Dans Music Assistant, vérifiez que <b>Cet appareil</b> est sélectionné. Essayez la pause, la reprise et le titre suivant à faible volume.</li>
+              <li>Quand les Phantom seront disponibles, rouvrez ce profil et choisissez <b>Sur les Phantom</b> à l’étape Foyer.</li>
+            </ol>
+          </div>
+          <div id="zones" hidden>
+            <p>Dans Home Assistant, ouvrez <b>Outils de développement → États</b>. Reportez les deux entités de Music Assistant. Le salon correspond à la paire stéréo, la cuisine à la 98 dB seule.</p>
+            <div class="zone">
+              <label>Salon<input id="salon" placeholder="media_player.salon_ma" maxlength="255" spellcheck="false" required></label>
+              <label>Plafond salon (%)<input type="number" id="plafondSalon" min="1" max="15" value="5" required></label>
+              <label>Cuisine<input id="cuisine" placeholder="media_player.cuisine_ma" maxlength="255" spellcheck="false" required></label>
+              <label>Plafond cuisine (%)<input type="number" id="plafondCuisine" min="1" max="15" value="5" required></label>
+            </div>
+            <p>Choisissez de 1 à 15 % par pièce. Ces plafonds concernent uniquement les commandes de la skill. Commencez au minimum sur les enceintes. <a href="../DEVIALET.md" target="_blank" rel="noopener noreferrer">Guide des essais</a></p>
+          </div>
+        </section>
+        <section hidden>
+          <h2 tabindex="-1">Commandes Alexa</h2>
+          <p>Vous pouvez tester le texte avant de connecter les enceintes. Dans la <a href="https://developer.amazon.com/alexa/console/ask" target="_blank" rel="noopener noreferrer">console Alexa</a>, créez une skill personnalisée en français de France pour ce foyer.</p>
+          <p>Copiez le <a href="fr-FR.json" target="_blank" rel="noopener noreferrer">modèle français</a> dans <b>JSON Editor</b>, compilez-le, puis utilisez <b>Utterance Profiler</b>. <a href="../ALEXA.md" target="_blank" rel="noopener noreferrer">Protocole de test</a></p>
+          <p id="sansAlexa">L’export pour AWS Lambda nécessite les deux lecteurs des Phantom. Vous pourrez le préparer plus tard.</p>
+          <div id="avecAlexa" hidden>
+            <label class="check"><input type="checkbox" id="activerAlexa">Préparer les variables AWS Lambda de ce foyer</label>
+            <div id="variables" hidden>
+              <label for="skill">Identifiant de la skill</label>
+              <input id="skill" maxlength="64" spellcheck="false" placeholder="amzn1.ask.skill.…" required>
+              <label for="domaine">Adresse HTTPS publique de Home Assistant</label>
+              <input id="domaine" type="url" maxlength="265" spellcheck="false" placeholder="https://audio.example.org" required>
+              <p class="hint">Utilisez le domaine sécurisé de ce foyer, sans chemin, identifiant ni jeton. Vérifiez le domaine avant déploiement. L’assistant ne teste pas sa disponibilité.</p>
+            </div>
+          </div>
+        </section>
+        <section hidden>
+          <h2 tabindex="-1">Récapitulatif</h2>
+          <dl id="bilan"></dl>
+          <p>Enregistrez le profil dans un dossier privé hors de Git. Pour reprendre ces réglages, choisissez <b>Ouvrir un profil</b>. L’export ne modifie aucun appareil ni compte.</p>
+          <button type="button" class="secondary" id="lambda" hidden>Exporter les variables Lambda</button>
+          <button type="button" class="secondary" id="nouveau">Nouveau foyer</button>
+          <p role="status" id="message"></p>
+        </section>
+      </div>
+      <footer>
+        <p>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="13" rx="1.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
+          Vos données restent sur ce PC.
+        </p>
+        <button id="retour" type="button" hidden>Retour</button>
+        <button id="suivant" type="submit"><span>Continuer</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>
+      </footer>
+    </form>
+  </main>
+</body>
+</html>
