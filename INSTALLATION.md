@@ -1,10 +1,10 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-**Pour installer le programme dans un nouveau foyer, commencez par le [guide de l’application Windows](BUREAU.md).** Les scripts et étapes manuelles de ce document restent disponibles pour le développement et le dépannage.
+**Pour installer le programme dans un nouveau foyer, commencez par le [guide de l’application Windows](BUREAU.md).** Retrouvez directement la [détection des enceintes réseau](BUREAU.md#enceintes-du-foyer), les [réglages disponibles](BUREAU.md#réglages-disponibles) et la [liste des vérifications finales](BUREAU.md#vérifications-finales).
 
 Ce dossier accompagne l’étude de faisabilité. Le [mode PC](ALEXA-PC.md) relie les demandes saisies dans la console Amazon au lecteur audio du PC par Music Assistant. Après le premier essai dans le navigateur, on peut [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). Le mode PC a été testé avec Qobuz et ne demande aucun déploiement AWS. Les sections 3 et 4 décrivent le projet distinct de déploiement à deux zones avec Lambda. Le microphone et les Phantom Ultimate restent à vérifier.
 
-**Pour écouter Qobuz dès maintenant sur les haut-parleurs du PC, commencez par l’[installation assistée sur Windows](#installation-assistée-sur-windows).** Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Avec le matériel, passez à l’étape 1 avant de créer une skill Amazon. Conservez la paire stéréo dans Devialet.
+**Si vous utilisez les sources**, le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur. Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Les deux destinations ci-dessous concernent le pilote à deux zones. Dans l’EXE 1.0, « salon » commande uniquement le lecteur du PC. La cuisine et les transferts sont désactivés.
 
 | Nom provisoire | Destination réseau attendue | Exemple d’entité Home Assistant |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ Ce dossier accompagne l’étude de faisabilité. Le [mode PC](ALEXA-PC.md) reli
 Un seul Echo Dot suffit pour désigner les deux zones s’il entend la commande. Le programme ignore la pièce du microphone. Pour d’autres noms, modifier les phrases du modèle et les libellés de réponse dans le code. Garder les identifiants internes des intentions et des variables, puis reconstruire le modèle. Les noms d’entités ci-dessus sont fictifs.
 
 ## Assistant de configuration des foyers
+
+Ce formulaire Web facultatif à cinq étapes sert au développement et à la préparation des variables Lambda. L’EXE Windows possède son propre parcours. Le formulaire Web ne détecte pas les enceintes, ne crée pas la paire stéréo et n’applique pas le profil à l’EXE.
 
 Depuis la copie locale, ouvrez `Configurer-foyer.cmd` sous Windows ou `pilote/foyer.html` dans le navigateur. Vous pouvez aussi lancer `py -3 -B pilote/simulateur.py --foyer` pour ouvrir l’assistant sur la boucle locale. Fermez alors le serveur avec **Ctrl+C** après utilisation. Les profils sont créés et lus dans le navigateur.
 

@@ -2,6 +2,8 @@
 
 **À réaliser sur place.** Commencez après avoir entendu un morceau Qobuz sur le PC via Music Assistant (MA). Gardez ce morceau comme référence. Une réponse d’Alexa ou un compteur qui avance ne suffisent pas à valider le son.
 
+Dans StudioMaison.exe 1.0, **Audio → Détecter** liste les sorties du PC. Pour [chercher les enceintes sur le réseau](BUREAU.md#enceintes-du-foyer), ouvrez Music Assistant. Vous pouvez y tester la lecture dans chaque pièce avant tout déploiement à deux zones. L’affectation des lecteurs au salon et à la cuisine ci-dessous concerne le pilote Lambda.
+
 ## Préparer les deux pièces
 
 1. Dans l’application Devialet, vérifiez que les [deux Ultimate 108 dB](https://www.devialet.com/fr-fr/phantom-speaker/phantom-ultimate-108db/phantom-ultimate-108db-opera-stereo/) forment une seule paire stéréo au salon. Si nécessaire, configurez-les individuellement puis associez-les dans les réglages de la pièce. Laissez [l’Ultimate 98 dB](https://www.devialet.com/fr-fr/phantom-speaker/phantom-ultimate-98db/phantom-ultimate-98db-light-pearl/) seule en cuisine.

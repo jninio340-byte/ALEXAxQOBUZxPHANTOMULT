@@ -4,13 +4,18 @@
 
 **[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-Copiez uniquement l’EXE sur le PC Windows 10 ou 11 x64 du foyer. Choisissez **Installer et ouvrir**. L’assistant réunit le serveur, les comptes, les haut-parleurs et le démarrage automatique. Sur un PC déjà associé, l’application ouvre le tableau de bord. Aucun compte personnel n’est inclus dans le fichier. Les autorisations des fournisseurs sont à valider dans le navigateur.
+**La version Windows 1.0 pilote un seul lecteur sur le PC du foyer.** Copiez uniquement l’EXE sur un PC Windows 10 ou 11 x64 et choisissez **Installer et ouvrir**. Pour un nouveau foyer, suivez les [six étapes](BUREAU.md#première-installation). Il faut terminer l’accueil de Home Assistant, configurer Music Assistant, autoriser Qobuz et Amazon, puis choisir la sortie. Sur un PC déjà associé, l’application ouvre le tableau de bord.
+
+| Question | Réponse pour StudioMaison.exe 1.0 |
+| --- | --- |
+| Où apparaissent les enceintes ? | **Installation → Audio → Détecter** liste les sorties Windows. Consultez [les lecteurs réseau dans Music Assistant](BUREAU.md#enceintes-du-foyer) pour les appareils Wi-Fi ou Ethernet. |
+| Puis-je choisir une pièce ? | « Salon » désigne le PC associé. L’EXE ne propose ni affectation d’enceintes réseau aux pièces, ni transfert vers la cuisine. |
+| Que puis-je modifier ? | [Réglages disponibles](BUREAU.md#réglages-disponibles) — nom du foyer, association serveur, sortie audio, skill et démarrage. Le plafond de commande du lecteur PC est fixe à 5 %. |
+| Comment savoir si tout fonctionne ? | Suivez les [vérifications finales](BUREAU.md#vérifications-finales). Écoutez un morceau sur la bonne sortie, puis testez la commande depuis Alexa. |
 
 ![Tableau de bord de Studio Maison avec une piste de démonstration](docs/bureau.png)
 
-Piloter à la voix une paire de Phantom Ultimate 108 dB et une Phantom Ultimate 98 dB depuis un Echo Dot en français. Le pilote permet de demander un titre ou un artiste du catalogue Qobuz, de régler le volume et de déplacer la lecture entre deux pièces.
-
-**État du projet** — Les commandes saisies dans la console Alexa pilotent réellement Qobuz via Music Assistant sur le PC associé. Le microphone, les Echo et les Phantom restent à vérifier.
+**État du projet** — Les commandes saisies dans la console Alexa pilotent Qobuz sur le PC associé. Le projet de contrôle vocal d’une paire de Phantom Ultimate 108 dB au salon et d’une 98 dB en cuisine utilise un [pilote à deux zones](INSTALLATION.md). Les essais physiques sur Echo et Phantom Ultimate restent à réaliser.
 
 [Installer le pilote](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
@@ -20,7 +25,9 @@ Sur le PC équipé du lecteur Sendspin autonome, le relais se lance automatiquem
 
 Le mode automatique n’a pas de limite de deux heures. Il surveille le lecteur et le tunnel HTTPS de développement. Après une coupure, la nouvelle adresse peut prendre plusieurs minutes à être utilisée par Amazon. [Vérifier l’état](Etat-Alexa-PC.cmd) · [Arrêter le relais](Arreter-Alexa-PC.cmd) · [Configurer le démarrage](ALEXA-PC.md)
 
-## Configurer un foyer
+## Préparer un profil dans le navigateur
+
+Cet outil facultatif du dépôt sert à préparer un profil et des variables pour le pilote à deux zones. Son formulaire à cinq étapes est distinct de l’[assistant Windows à six étapes](BUREAU.md). Le choix « Sur les Phantom » demande les identifiants des deux lecteurs. L’export seul ne les associe pas à la version Windows.
 
 Sous Windows, ouvrez [Configurer-foyer.cmd](Configurer-foyer.cmd) dans votre copie du projet. Sur les autres systèmes, ouvrez [pilote/foyer.html](pilote/foyer.html) depuis le dossier local ou lancez `python3 -B pilote/simulateur.py --foyer`. L’assistant fonctionne sans compte et garde vos réglages en mémoire jusqu’à l’export.
 
@@ -34,7 +41,9 @@ La branche commune `main` contient le pilote Alexa, le simulateur et le lanceur 
 
 Le [profileur Alexa](ALEXA.md) permet de vérifier de nouvelles phrases sans lancer de musique. Dans l’onglet **Test**, les commandes du [relais PC](ALEXA-PC.md) ont un effet réel. La machine virtuelle, les comptes et les réglages audio restent sur le PC où ils ont été configurés.
 
-## Écouter réellement Qobuz sous Windows
+## Installer le serveur depuis les sources Windows
+
+Si vous utilisez l’EXE, passez directement par [Installation → Serveur](BUREAU.md#2-serveur). Les commandes suivantes concernent la copie du dépôt.
 
 Depuis votre copie Git, double-cliquez sur [Installer-Studio.cmd](Installer-Studio.cmd). Si vous souhaitez uniquement essayer le lanceur, téléchargez [le ZIP de la branche principale](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/archive/refs/heads/main.zip) et choisissez **Extraire tout** avant de l’ouvrir. Le [lanceur Windows](windows/Studio-Maison.ps1) prépare VirtualBox et Home Assistant OS. Une fois le compte local créé dans le navigateur, revenez au lanceur et appuyez sur **Entrée** pour ouvrir l’assistant officiel de Music Assistant. Choisissez Qobuz, puis le lecteur Web **Cet appareil**. Votre PC peut servir de lecteur avant l’arrivée des Phantom.
 
@@ -56,6 +65,12 @@ Le simulateur exécute la fonction de commande du projet sur votre ordinateur. I
 
 ## Comment ça marche
 
+Dans **l’EXE Windows**, l’application et le relais Alexa envoient les demandes à Music Assistant pour une source Qobuz et un lecteur Sendspin associés. Le lecteur autonome diffuse le son sur la sortie Windows retenue. L’[installation du mode PC](BUREAU.md) ne demande ni déploiement Lambda ni ouverture de Home Assistant sur Internet.
+
+### Projet à deux zones avec Echo et Phantom
+
+Le parcours ci-dessous décrit le fonctionnement visé par le pilote AWS Lambda. La découverte d’une enceinte dans Music Assistant ne suffit pas à lui affecter une pièce dans ce pilote.
+
 1. **L’Echo Dot écoute.** Dites « Alexa, ouvre studio maison », puis « Joue au salon l’artiste Nina Simone ». Le [modèle français](pilote/fr-FR.json) associe la phrase à la commande `ArtisteSalon` et transmet le nom de l’artiste.
 2. **Le relais vérifie la demande.** La [fonction Python sur AWS Lambda](pilote/lambda_function.py) reconnaît l’identifiant de la skill, utilise le jeton du compte Home Assistant lié et interroge le lecteur de la pièce. Elle vérifie son état, son groupe éventuel et son niveau sonore avant la lecture.
 3. **Le PC du foyer gère la musique.** Home Assistant demande à Music Assistant de rechercher l’artiste et de démarrer la lecture. Pour le premier essai, activez uniquement Qobuz afin d’éviter qu’un autre catalogue soit sélectionné.
@@ -67,13 +82,13 @@ Le simulateur exécute la fonction de commande du projet sur votre ordinateur. I
 | Cuisine | Une 98 dB indépendante | « Baisse le son dans la cuisine. » |
 | Du salon vers la cuisine | Une file en lecture et une destination libre | « Transfère la musique dans la cuisine. » |
 
-Le modèle contient **26 commandes musicales et 182 formulations**. La pièce vient de la phrase. Un seul Echo suffit si vous êtes à portée de son microphone. Le [guide d’installation](INSTALLATION.md) donne les autres phrases et les variables à adapter.
+Le modèle contient **26 commandes musicales et 182 formulations** pour les deux pièces. La pièce vient de la phrase. Le [guide technique](INSTALLATION.md) donne les autres phrases et les variables à adapter. Les deux zones ont été testées en simulation.
 
 ### Que se passe-t-il quand on change de pièce ?
 
 « Joue dans la cuisine le titre La Bohème » démarre une nouvelle recherche et remplace la file de la cuisine. « Transfère la musique dans la cuisine » déplace la file Music Assistant du salon. Le salon doit être en lecture et la cuisine libre. La reprise d’une session lancée dans l’application Qobuz n’est pas garantie.
 
-Le pilote refuse un transfert vers une pièce occupée et un démarrage si le volume annoncé est inconnu ou excessif. Le plafond initial de **15 % par pièce** concerne le curseur du lecteur. Testez à faible niveau et calibrez chaque zone. Une confirmation vocale signale l’envoi de la commande, sans prouver que le son est effectivement sorti.
+Le pilote à deux zones refuse un transfert vers une pièce occupée et un démarrage si le volume annoncé est inconnu ou excessif. Lambda utilise **15 % par pièce** en l’absence de réglage explicite. L’assistant Web propose initialement **5 % par pièce**. Ces valeurs concernent le curseur du lecteur. Testez à faible niveau et calibrez chaque zone. Une confirmation vocale signale l’envoi de la commande, sans prouver que le son est effectivement sorti.
 
 ## Par où commencer ?
 
@@ -93,9 +108,9 @@ Sous Windows, utilisez `py -3 -B -m unittest discover -s pilote -v` si le lanceu
 
 ## Plusieurs foyers et frais à prévoir
 
-Prévoyez un serveur Home Assistant et Music Assistant par réseau local, avec les comptes et les droits Qobuz du foyer. Réutilisez le code et les procédures. Chaque installation personnelle a sa propre skill et sa propre liaison de compte. Les PC de développement peuvent être éteints si le serveur audio tourne sur une autre machine.
+Prévoyez une installation, des comptes et une skill propres à chaque foyer. Seul l’EXE est à copier. En mode PC, le lecteur et le relais ont besoin du PC allumé et de la session Windows ouverte. Un deuxième PC utilisé uniquement pour développer peut être éteint.
 
-Aucun forfait domotique supplémentaire n’est requis. Le pilote suppose un abonnement Qobuz, une connexion Internet, un accès HTTPS sécurisé à Home Assistant et une fonction AWS Lambda. L’hébergement, AWS et l’électricité peuvent générer des frais. Publier le code sur GitHub ne déploie rien chez Amazon ou dans le foyer.
+Le mode PC utilise un abonnement Qobuz, Internet et un tunnel Cloudflare de développement. Le projet à deux zones ajoute un accès HTTPS sécurisé à Home Assistant et une fonction AWS Lambda. L’hébergement, AWS et l’électricité peuvent générer des frais. Publier le code sur GitHub ne déploie rien chez Amazon ou dans le foyer.
 
 Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non officiel. L’[intégration Devialet de Home Assistant](https://www.home-assistant.io/integrations/devialet/) cite les Phantom I et II parmi les modèles testés. Il reste à valider les Ultimate avec les lecteurs réseau de Music Assistant.
 
@@ -103,6 +118,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Guide d’installation Windows 1.0 | Le [guide illustré](BUREAU.md) distingue les sorties du PC des enceintes réseau. Il précise les validations manuelles, le périmètre des réglages et les essais à effectuer dans chaque foyer. | Parcours relu dans l’EXE et ses sources, déploiement isolé et consultation du lecteur et du catalogue sur une installation existante. Aucun changement de programme ni essai sur Phantom. |
 | Application Windows 1.0 | Un seul EXE installe l’interface et ses outils par utilisateur. Un nouvel assistant guide le premier démarrage. La recherche Qobuz, les commandes de lecture, la sortie et les réglages sont accessibles depuis le bureau. | Déploiement sur un profil de test isolé, essai de l’interface avec données fictives, détection du lecteur et recherche Qobuz en lecture seule sur le foyer existant. Les opérations d’installation du serveur et d’écriture sur les comptes sont testées en simulation pour cette version. |
 | Démarrage automatique et lecteur autonome | À l’ouverture de session Windows, le relais reprend la VM du kit, retrouve Music Assistant et lance Sendspin sur la sortie associée. En cas de panne, il recrée le tunnel, met à jour la skill de développement et contrôle la réponse du simulateur. | Écoute Qobuz confirmée sur les haut-parleurs avec le lecteur Web au repos. Perte réelle du tunnel, poursuite de la lecture et retour des commandes Alexa vérifiés. Tâche déclenchée depuis le Planificateur et reprise de VM enregistrée vérifiées. Durée de 2 h 30 et rotation future des accès testées en simulation. |
 | Console Alexa vers Qobuz sur PC | Le [relais de développement](ALEXA-PC.md) associe le compte du simulateur à un seul lecteur Web et une seule source Qobuz. Le plafond de commande est fixé à 5 %. Les lanceurs ouvrent puis ferment le tunnel et rétablissent le service d’origine. | Écoute confirmée sur le PC, commandes de titre, d’album, de pause, de reprise et de piste suivante vérifiées dans la console. Transfert refusé. Arrêt, restauration et relance vérifiés. « Stop » seul ferme maintenant le dialogue avec le relais PC. |
