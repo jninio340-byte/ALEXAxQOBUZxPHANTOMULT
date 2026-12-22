@@ -1,10 +1,16 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-**Pour installer le programme dans un nouveau foyer, commencez par le [guide de l’application Windows](BUREAU.md).** Retrouvez directement la [détection des enceintes réseau](BUREAU.md#enceintes-du-foyer), les [réglages disponibles](BUREAU.md#réglages-disponibles) et la [liste des vérifications finales](BUREAU.md#vérifications-finales).
+**Pour installer Studio Maison 1.1 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
 
-Ce dossier accompagne l’étude de faisabilité. Le [mode PC](ALEXA-PC.md) relie les demandes saisies dans la console Amazon au lecteur audio du PC par Music Assistant. Après le premier essai dans le navigateur, on peut [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). Le mode PC a été testé avec Qobuz et ne demande aucun déploiement AWS. Les sections 3 et 4 décrivent le projet distinct de déploiement à deux zones avec Lambda. Le microphone et les Phantom Ultimate restent à vérifier.
+| Objectif | Parcours |
+| --- | --- |
+| Écouter Qobuz depuis l’EXE ou la console Amazon | Dans [**Pièces**](BUREAU.md#enceintes-du-foyer), affectez le salon et éventuellement la cuisine. Choisissez des lecteurs réseau compatibles déjà découverts par Music Assistant ou une seule sortie du PC associée à Sendspin. Le [relais Windows](ALEXA-PC.md) ne requiert aucun déploiement AWS. |
+| Finir l’installation | Vérifiez les [plafonds de volume par pièce](BUREAU.md#réglages-disponibles), choisissez le [tunnel rapide ou nommé](BUREAU.md#tunnel-alexa), puis effectuez les [vérifications finales](BUREAU.md#vérifications-finales). Le bilan est silencieux. Écoutez un morceau dans chaque pièce. |
+| Tester la logique sans matériel | Le [simulateur](#essai-sans-matériel) traite des commandes fictives, y compris les transferts. |
+| Développer depuis les sources | Le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur et permet un essai dans le navigateur. Vous pouvez ensuite [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). |
+| Expérimenter le transfert de file entre deux pièces | Les [sections 3 et 4](#3-préparer-laccès-sécurisé-de-ce-foyer) décrivent le pilote distinct sur AWS Lambda. Le relais Windows refuse les transferts. |
 
-**Si vous utilisez les sources**, le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur. Le [simulateur](#essai-sans-matériel) sert à tester la logique des commandes sans musique réelle. Les deux destinations ci-dessous concernent le pilote à deux zones. Dans l’EXE 1.0, « salon » commande uniquement le lecteur du PC. La cuisine et les transferts sont désactivés.
+Les commandes de la console Amazon ont été essayées sur les haut-parleurs du PC. Le microphone de l’Echo et les [Phantom Ultimate](DEVIALET.md) restent à vérifier sur place. Les exemples d’entités ci-dessous servent au pilote Lambda. Dans l’EXE, choisissez directement les lecteurs disponibles dans **Pièces**.
 
 | Nom provisoire | Destination réseau attendue | Exemple d’entité Home Assistant |
 | --- | --- | --- |
@@ -27,7 +33,7 @@ Depuis la copie locale, ouvrez `Configurer-foyer.cmd` sous Windows ou `pilote/fo
 
 ## Installation assistée sur Windows
 
-Cette étape installe le serveur et permet un essai d’écoute réelle. Elle est indépendante du développement de la skill Alexa, du simulateur et des services AWS. Le [mode d’emploi court](LIRE-AVANT.txt) décrit les manipulations dans le navigateur.
+Cette procédure concerne le kit de développement extrait depuis les sources. Si vous avez choisi StudioMaison.exe, continuez directement dans [son assistant](BUREAU.md#première-installation). Le kit installe le serveur et permet un essai d’écoute dans le navigateur, indépendamment de la skill Alexa, du simulateur et des services AWS. Le [mode d’emploi court](LIRE-AVANT.txt) décrit les manipulations.
 
 ### Avant de lancer
 
@@ -87,7 +93,7 @@ Pour tester les phrases oralement depuis un PC équipé d’un microphone, on pe
 
 ### Ce que vérifie la simulation
 
-Le moteur compare les phrases au fichier `fr-FR.json`, construit une requête fictive et exécute le même gestionnaire Python que le relais. Les deux lecteurs en mémoire remplacent Home Assistant. La recherche d’un titre crée une seule piste. Celle d’un artiste, d’un album ou d’une playlist en crée trois. Les changements de piste se font à la demande. Les commandes acceptées suivent les formulations du modèle et les volumes de 0 à 15 peuvent s’écrire en lettres ou en chiffres.
+Le moteur compare les phrases au fichier `fr-FR.json`, construit une requête fictive et exécute le gestionnaire Python du pilote Lambda. Les deux lecteurs en mémoire remplacent Home Assistant. La recherche d’un titre crée une seule piste. Celle d’un artiste, d’un album ou d’une playlist en crée trois. Les changements de piste se font à la demande. Les commandes acceptées suivent les formulations du modèle et les volumes de 0 à 15 peuvent s’écrire en lettres ou en chiffres.
 
 Le serveur écoute uniquement sur cet ordinateur. Les onglets d’un même serveur partagent les mêmes deux pièces. Les données disparaissent à l’arrêt. Les réglages du vrai foyer et les mots de passe restent inutilisés. **Ne pas saisir d’identifiants.** Déployer uniquement le fichier du relais à l’étape 4. Le serveur local n’est pas destiné à être exposé sur Internet.
 
@@ -95,12 +101,12 @@ Pour voir un scénario automatique sans navigateur ni serveur, lancer `python3 p
 
 ## 1. Vérifier la musique sans Alexa ni accès entrant
 
-Cette étape nécessite une connexion Internet pour Qobuz.
+Cette étape nécessite une connexion Internet pour Qobuz. Les points 1 à 6 sont utiles pour tester les enceintes avec Music Assistant. Les points 7 et 8 préparent le pilote Lambda. Dans l’EXE, revenez à [**Pièces**](BUREAU.md#enceintes-du-foyer) après le point 6.
 
 1. Dans l’application Devialet, vérifier que les deux 108 dB forment déjà une paire. Démarrer à un niveau sonore très bas dans chaque pièce. Noter les versions du micrologiciel.
 2. Sur un PC disponible, essayer [Home Assistant OS](https://www.home-assistant.io/installation/) dans une machine virtuelle avec carte réseau en **mode pont**. Éviter la mise en veille, le Wi-Fi invité, le NAT de la machine virtuelle et l’isolation des clients. Ne pas écraser le système du PC. Pour un équipement dédié, prévoir un système 64 bits récent et de préférence 4 Go de RAM ou plus. Un Raspberry Pi 4 ou plus récent peut aussi convenir. [Prérequis réseau et matériel](https://music-assistant.io/installation/).
 3. Dans Home Assistant (HA), ajouter l’intégration [Music Assistant](https://www.home-assistant.io/integrations/music_assistant/) et installer l’application serveur officielle. Si le serveur est déjà installé, rattacher l’intégration HA à cette instance.
-4. Dans Music Assistant (MA), activer [Qobuz](https://music-assistant.io/music-providers/qobuz/) avec l’abonnement du foyer. Utiliser uniquement Qobuz comme source musicale et une bibliothèque de test vide au départ. Le relais recherche un nom dans les sources de MA. Si vous ajoutez d’autres catalogues, une autre édition ou un autre fournisseur pourra gagner la recherche. Vérifier la provenance du résultat dans MA. Les favoris peuvent être synchronisés avec Qobuz.
+4. Dans Music Assistant (MA), activer [Qobuz](https://music-assistant.io/music-providers/qobuz/) avec l’abonnement du foyer. Utiliser uniquement Qobuz comme source musicale et une bibliothèque de test vide au départ. Le pilote Lambda recherche un nom dans les sources de MA. Si vous ajoutez d’autres catalogues, une autre édition ou un autre fournisseur pourra gagner la recherche. L’EXE limite ses recherches à l’instance Qobuz associée. Vérifier la provenance du résultat dans MA. Les favoris peuvent être synchronisés avec Qobuz.
 5. Essayer [AirPlay](https://music-assistant.io/player-support/airplay/) pour les deux zones. En cas d’échec, essayer [Google Cast](https://music-assistant.io/player-support/google-cast/) si proposé, puis [DLNA/UPnP](https://music-assistant.io/player-support/dlna/) en dernier recours. Conserver une destination fonctionnelle par zone. Masquer les doublons créés par différents protocoles. Ne pas dissocier les deux 108 dB ni créer de groupe entre les pièces pour ce pilote.
 6. Dans MA, ouvrir **Paramètres → Lecteurs** pour chaque destination. Tester le réglage de volume, fixer si disponible un maximum prudent dans les paramètres avancés et vérifier le niveau réel après veille. [Les limites MA changent l’échelle de son curseur](https://music-assistant.io/settings/individual-player/). Un pourcentage reste une consigne logicielle et ne garantit aucun niveau acoustique.
 7. Dans HA, ouvrir **Outils de développement → États**. Relever les identifiants des deux lecteurs **issus de l’intégration Music Assistant**, leur état et l’attribut `volume_level`. Une enceinte peut apparaître aussi sous Devialet ou Cast. Le pilote attend les deux versions MA.
@@ -140,6 +146,8 @@ python3 -B -m unittest discover -s pilote -v
 Lancer la commande depuis la racine du dossier extrait ou du dépôt. Sous Windows, remplacer `python3` par `py -3` si nécessaire. Les tests remplacent la connexion HTTPS par une simulation. Ils contrôlent le choix des actions, des destinations et les refus. Ils ne mesurent ni la reconnaissance vocale, ni le temps de démarrage, ni l’efficacité des limites sur l’enceinte.
 
 ## 3. Préparer l’accès sécurisé de ce foyer
+
+**Parcours Lambda uniquement, jusqu’à la fin du guide.** Pour le relais Windows, laissez Home Assistant sur le réseau privé et configurez uniquement le [tunnel du relais Alexa](BUREAU.md#tunnel-alexa). Ne remplacez pas la destination de la skill utilisée par l’EXE avec celle d’un autre déploiement.
 
 Une skill est une extension vocale d’Alexa. La voie proposée suit la [configuration d’une skill Alexa personnalisée](https://www.home-assistant.io/integrations/alexa.intent/) pour le compte développeur, la région, le déclencheur et la liaison du compte. Le relais fourni appelle ensuite l’[API REST de HA](https://developers.home-assistant.io/docs/api/rest/) directement. Il remplace l’exemple de relais de cette page. Il ne demande ni bloc `intent_script`, ni intégration de lecture sur les Echo, ni clé Qobuz dans Lambda.
 
@@ -190,7 +198,7 @@ Commencer par « Alexa, ouvre studio maison », puis prononcer la phrase après 
 | Mets la musique en pause au salon | Pause sur la paire |
 | Reprends la lecture au salon | Reprise si le lecteur est en pause |
 | Passe au titre suivant au salon | Piste suivante si la file en contient une |
-| Transfère la musique dans la cuisine | Déplace la file du salon vers la 98 dB |
+| Transfère la musique dans la cuisine | Déplace la file du salon vers la 98 dB avec le pilote Lambda uniquement |
 | Arrête la musique dans la cuisine | Arrêt du lecteur, sans extinction matérielle |
 
 Après chaque commande la session se ferme. « Alexa, stop » seul peut agir sur l’Echo. Le pilote demande la pièce et le type de contenu avant le nom recherché pour limiter les ambiguïtés. Les titres uniquement numériques et certains signes sont écartés pour éviter leur interprétation comme identifiant local ou chemin de fichier. En cas d’homonyme, le résultat choisi par MA peut différer. Tester le titre dans MA avant de modifier le modèle Alexa.

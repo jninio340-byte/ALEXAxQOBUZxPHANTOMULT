@@ -49,12 +49,14 @@ SOURCES = {
     "pilote": (
         "acces_pc.py", "alexa_console.py", "alexa_pc.py", "assistant_alexa.py", "bureau.py",
         "connexion_pc.py", "console_pc.py", "controle_pc.py", "lambda_function.py",
-        "processus_pc.py", "sendspin_pc.py", "simulateur.py", "simulation.py",
+        "pieces_pc.py", "tunnel_pc.py", "processus_pc.py", "sendspin_pc.py", "simulateur.py", "simulation.py",
         "surveillance_pc.py", "fr-FR.json", "relais_pc.js", "app.js", "simulateur.html",
         "style.css", "foyer.css", "foyer.html", "foyer.js"),
     "windows": (
         "Demarrage-Alexa.ps1", "Installer-Sendspin.ps1", "Preparer-Foyer.ps1",
         "Reprendre-Studio.ps1", "Studio-Maison.ps1"),
+    "docs": ("bureau.png", "installation.png", "sortie-windows.png", "reglages.png",
+             "pieces.png", "tunnel.png", "bilan.png", "lecteur.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

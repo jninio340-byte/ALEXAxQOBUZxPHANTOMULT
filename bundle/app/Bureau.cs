@@ -17,11 +17,11 @@ namespace StudioMaison
         private readonly Services service;
         private readonly DispatcherTimer horloge = new DispatcherTimer{ Interval = TimeSpan.FromSeconds(7) };
         private Etat etat=new Etat(), machine=new Etat(), lancement=new Etat();
-        private string nom,adresse="",skill="",categorie="TitreSalon",texteRecherche="";
+        private string nom,adresse="",skill="",categorie="Titre",texteRecherche="";
         private int port=80,vue=-1,etape;
-        private readonly Button[] menu=new Button[5];
-        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic"};
-        private readonly string[] symboles={"grid","note","install","settings","pulse"};
+        private readonly Button[] menu=new Button[7];
+        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic","Pièces","Tunnel Alexa"};
+        private readonly string[] symboles={"grid","note","install","settings","pulse","speaker","cloud"};
         private readonly ContentControl corps=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
         private readonly ContentControl avis=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
         private readonly ScrollViewer defilement=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
@@ -34,16 +34,20 @@ namespace StudioMaison
         private Grid surface;
         private Button actualiser;
         private bool occupe, lectureEtat, ferme;
+        private bool bilanAutomatique;
+        private DateTime debutAttente;
         private int versionEtat;
         private Action actualiserVue=()=>{};
         private Etat derniersResultats;
         private string typeResultat,rechercheResultat;
         private readonly string[] descriptions={
-            "Vos services et votre lecteur sur ce PC.",
-            "Recherchez dans votre catalogue et écoutez sur ce PC.",
+            "Vos services et la musique en cours dans le foyer.",
+            "Choisissez une pièce et recherchez un titre dans votre catalogue.",
             "Préparez chaque appareil et connectez vos comptes.",
             "Personnalisez ce foyer et son démarrage sous Windows.",
-            "Vérifiez les composants et les connexions de ce PC."
+            "Vérifiez les composants et les connexions de ce PC.",
+            "Associez les lecteurs de Music Assistant et réglez le volume maximal.",
+            "Choisissez comment Alexa rejoint le relais de ce foyer."
         };
         internal Bureau(Services moteur) {
             service=moteur;nom=service.Nom();nomFoyer.Text=nom;
@@ -97,13 +101,13 @@ namespace StudioMaison
             aide.HorizontalContentAlignment=HorizontalAlignment.Left;aide.Background=Brushes.Transparent;aide.BorderThickness=new Thickness(0);
             aide.Padding=M(12,9,10,9);bas.Children.Add(aide);
             bas.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(3,14,3,14)});
-            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.0",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
+            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.1",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
             var nav=P();nav.Margin=M(14,0,14,0);
-            for(int i=0;i<menu.Length;i++){
-                int idx=i;var b=Bouton(pages[i],()=>Aller(idx));b.Padding=M(15,12,10,12);b.Margin=M(0,0,0,5);
+            foreach(int i in new[]{0,1,5,2,6,3,4}){
+                int idx=i;var b=Bouton(pages[i],()=>Aller(idx));b.Padding=M(15,10,10,10);b.Margin=M(0,0,0,4);
                 b.HorizontalContentAlignment=HorizontalAlignment.Left;b.BorderThickness=new Thickness(0);menu[i]=b;nav.Children.Add(b);
             }
-            rail.Children.Add(nav);ColorerMenu();return rail;
+            rail.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});ColorerMenu();return rail;
         }
         private void ColorerMenu(){
             for(int i=0;i<menu.Length;i++) {
@@ -117,8 +121,9 @@ namespace StudioMaison
             vue=page;ColorerMenu();titre.Text=pages[page];sousTitre.Text=descriptions[page];
             if(!conserver)Effacer();
             actualiserVue=()=>{};
-            corps.Content=page==0?Accueil():page==1?Lecteur():page==2?Assistant():page==3?Reglages():Diagnostic();
+            corps.Content=page==0?Accueil():page==1?Lecteur():page==2?Assistant():page==3?Reglages():page==5?Pieces():page==6?Tunnel():Diagnostic();
             actualiserVue();defilement.ScrollToTop();
+            if(page==2&&etape==5)PrevoirBilan();
         }
         private void Afficher(string texte,bool erreur=false,bool patienter=false){
             if(String.IsNullOrWhiteSpace(texte)){Effacer();return;}
@@ -135,16 +140,20 @@ namespace StudioMaison
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.White};
             var cont=P(T("Utiliser Studio Maison",25,Encre,650),Trou(0,18),
                 Presentation("install","Nouveau foyer","Suivez les six étapes de la rubrique Installation. Chaque logement conserve son PC, ses appareils et ses propres comptes."),
-                Filet(),Presentation("note","Écouter sur le PC","Dans Lecteur Qobuz, choisissez Titre, Artiste, Album ou Playlist. Sélectionnez Écouter pour remplacer la file. Le plafond de 5 % concerne le lecteur, indépendamment du volume Windows."),
-                Filet(),Presentation("mic","Commander depuis Alexa","Dans Studio Maison, ouvrez Test → Development → French (FR). Saisissez « ouvre studio maison », puis « joue au salon le titre Get Lucky de Daft Punk ». Le salon représente ce PC."),
+                Filet(),Presentation("speaker","Choisir une pièce","Après avoir associé le serveur, ouvrez Pièces pour affecter les lecteurs détectés par Music Assistant. Le salon est obligatoire, la cuisine facultative. Le plafond vaut 5 % par défaut."),
+                Filet(),Presentation("note","Écouter Qobuz","Dans Lecteur Qobuz, choisissez la pièce et le type de recherche. Écouter remplace la file de la pièce choisie. Vérifiez le niveau de chaque appareil avant la première écoute."),
+                Filet(),Presentation("mic","Commander depuis Alexa","Dans la console Amazon, ouvrez Test → Development → French (FR). Saisissez « ouvre studio maison », puis « joue au salon le titre Get Lucky de Daft Punk »."),
                 Filet(),Presentation("settings","Modifier la configuration","Dans Réglages, arrêtez le relais avant de changer de serveur, de skill ou de sortie. Relancez-le ensuite. Fermer cette fenêtre ne coupe pas la musique."),
-                Filet(),Presentation("pulse","Si la connexion tarde","Vérifiez Diagnostic et le réseau du PC. Après un changement de tunnel, laissez quelques minutes à Amazon. Un seul PC doit piloter une même skill."),
-                Trou(0,22),Duo(Lien("Voir la documentation",()=>Ouvrir(service.Racine),"book"),Bouton("Fermer",boite.Close,true)));
+                Filet(),Presentation("cloud","Stabiliser la connexion","Tunnel Alexa permet d’utiliser un domaine Cloudflare. Sans domaine, gardez l’adresse temporaire. Un seul PC doit gérer la destination d’une même skill."),
+                Filet(),Presentation("pulse","Vérifier le foyer","À la fin de l’installation, le test silencieux contrôle chaque pièce et les services. Consultez Diagnostic pour le relancer. Confirmez le son à l’oreille."),
+                Trou(0,22),Duo(Lien("Guide illustré sur GitHub",()=>Ouvrir("https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/blob/main/BUREAU.md"),"book"),Bouton("Fermer",boite.Close,true)));
             cont.Margin=new Thickness(26);
             boite.Content=new ScrollViewer{Content=cont,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
             boite.ShowDialog();
         }
         private void ChangerEtat(Etat nouveau){
+            if(nouveau.Lire("piece")=="Cuisine"||nouveau.Lire("piece")=="Salon")pieceActive=nouveau.Lire("piece");
+            if(etat.Oui("relais")!=nouveau.Oui("relais")||etat.Oui("routage")!=nouveau.Oui("routage"))bilan=null;
             if(!nouveau.Oui("ok")){etat=new Etat();if(vue<0||vue==4)Afficher(nouveau.Lire("message"),true);}
             else etat=nouveau;
             if(!adresseModifiee && Services.Adresse(etat.Lire("adresse")))adresse=etat.Lire("adresse");
@@ -153,14 +162,29 @@ namespace StudioMaison
             etatEntete.Text=ok?"En ligne":etat.Oui("relais")?"À vérifier":etat.Oui("profil")?"Relais arrêté":"À configurer";
             signal.Background=etatEntete.Foreground=B(ok?Vert:"#925020");pastille.Background=B(ok?Menthe:"#FFEEDC");
             actualiserVue();
+            PrevoirBilan();
+        }
+        private void PrevoirBilan(){
+            // Une seule vérification automatique par configuration à la fin de l’assistant.
+            if(!etat.Oui("relais"))debutAttente=DateTime.MinValue;
+            if(vue!=2||etape!=5||bilan!=null||bilanAutomatique||!etat.Oui("relais"))return;
+            if(debutAttente==DateTime.MinValue)debutAttente=DateTime.UtcNow;
+            // En cas d’échec de connexion, afficher aussi le diagnostic et le refaire une fois le routage validé.
+            if(!etat.Oui("routage")&&DateTime.UtcNow-debutAttente<TimeSpan.FromMinutes(1))return;
+            bilanAutomatique=true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{
+                bilanAutomatique=false;
+                if(!ferme&&!occupe&&vue==2&&etape==5&&bilan==null&&etat.Oui("relais"))LancerBilan();
+            }));
         }
         private async Task Rafraichir(bool force) {
             if(occupe||lectureEtat)return;
             lectureEtat=true;actualiser.IsEnabled=false;int v=versionEtat;
             try {
                 if(force||vue==4||vue==3) lancement=await service.Windows("Demarrage");
-                var r=await service.Appel("etat",new {adresse},25);
-                if(v==versionEtat&&!ferme)ChangerEtat(r);
+                string piece=pieceActive;
+                var r=await service.Appel("etat",new {adresse,piece},25);
+                if(v==versionEtat&&!ferme&&piece==pieceActive)ChangerEtat(r);
             } catch {if(!ferme)Afficher("Impossible de vérifier le lecteur. Réessayez dans quelques instants.",true);}
             finally {lectureEtat=false;actualiser.IsEnabled=!occupe;}
         }

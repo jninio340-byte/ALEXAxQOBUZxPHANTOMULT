@@ -1,6 +1,6 @@
 # Vérifier les commandes françaises dans la console Alexa
 
-**Pour lancer réellement la musique**, suivez le [guide du relais temporaire sur PC](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours. Les erreurs ci-dessous ont été observées avec le service de démonstration précédent.
+**Pour lancer réellement la musique**, suivez le [guide du relais Windows](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours. Les erreurs ci-dessous ont été observées avec le service de démonstration précédent.
 
 ## Résultats du 21 décembre 2026
 

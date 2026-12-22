@@ -1,13 +1,15 @@
-# Installer Studio Maison 1.0 sur un PC Windows
+# Installer Studio Maison 1.1 sur un PC Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.0.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.0.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.0.0)
+**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.1.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.1.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.1.0)
 
-**Ce guide aboutit à la lecture de Qobuz sur les haut-parleurs du PC.** L’EXE installe l’application et ses outils. Le premier jour, il reste à installer le serveur, autoriser les comptes et choisir la sortie. Une fois la configuration terminée, le lecteur autonome peut fonctionner sans onglet Chrome.
+**Écoutez Qobuz sur le PC, sur une enceinte réseau ou dans deux pièces au choix.** Studio Maison installe ses outils, accompagne la création du serveur et relie votre skill Alexa à Music Assistant. Vous validez vos comptes et choisissez où la musique doit sortir. Le navigateur peut ensuite être fermé.
 
 | Votre objectif | Où aller |
 | --- | --- |
+| Mettre à jour la version 1.0 | [Conserver le foyer existant](#mise-à-jour) |
 | Préparer un nouveau PC | [Installation en six étapes](#première-installation) |
 | Voir les enceintes Wi-Fi ou Ethernet | [Enceintes du foyer](#enceintes-du-foyer) |
+| Utiliser une adresse Cloudflare fixe | [Tunnel Alexa](#tunnel-alexa) |
 | Changer la sortie, le compte ou le démarrage | [Réglages disponibles](#réglages-disponibles) |
 | Vérifier que le foyer est prêt | [Vérifications finales](#vérifications-finales) |
 | Résoudre un blocage | [Dépannage](#dépannage) |
@@ -30,9 +32,17 @@ Dans le dossier de téléchargement, ouvrez PowerShell et exécutez la commande 
 Get-FileHash -Algorithm SHA256 -LiteralPath .\StudioMaison.exe
 ~~~
 
-Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.0.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.0.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
+Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.1.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.1.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
 
 </details>
+
+## Mise à jour
+
+1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
+2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. Le lecteur du PC reste associé au salon avec un plafond de 5 %.
+3. Ouvrez **Pièces** si vous souhaitez ajouter une enceinte, puis **Tunnel Alexa** pour une adresse fixe. Ces deux changements sont facultatifs. Dans **Réglages**, vérifiez le démarrage et relancez le relais. Terminez par **Diagnostic → Tester le foyer**.
+
+**Évitez de réassocier un serveur qui fonctionne.** Le bouton **Réassocier le serveur** remplace le profil local. Il faut alors refaire les associations audio, les pièces et le tunnel fixe.
 
 ## Première installation
 
@@ -50,16 +60,14 @@ Indiquez un nom court, par exemple « Maison », puis cliquez sur **Continuer** 
 2. Choisissez **Installer le serveur** et validez l’installation Oracle si elle est proposée. Si la VM du kit existe, choisissez **Reprendre le serveur**.
 3. Restez sur cet écran pendant la détection. Le premier démarrage peut prendre 20 minutes. Si l’adresse manque, utilisez **Détecter la VM**. Attendez l’adresse IPv4 privée du serveur et vérifiez le port proposé, 80 ou 8123.
 
-Si vous avez déjà Home Assistant, vérifiez l’instance à utiliser avant de créer une autre VM. L’adresse manuelle permet d’ouvrir un serveur local. La reprise automatique complète de la version 1.0 s’appuie sur la VM créée par le kit.
+Si le foyer dispose déjà de Home Assistant et de Music Assistant, utilisez leur IPv4 privée commune et le bon port. Sans VM du kit sur ce PC, l’EXE conserve cette adresse et vérifie l’identité de Music Assistant avant d’utiliser ses accès. Le serveur externe doit rester allumé et joignable sur le port 8095. Réservez son adresse dans le routeur. Si une VM du kit est enregistrée, le démarrage reprend celle-ci.
 
 ### 3. Qobuz
 
 1. **Ouvrir Home Assistant** — Sur une nouvelle installation, créez immédiatement le compte propriétaire local et terminez l’accueil jusqu’au tableau de bord.
 2. **Ajouter l’intégration** — Choisissez Music Assistant, installez et démarrez l’application officielle ou sélectionnez l’instance déjà détectée. Si le lien ne fonctionne pas, suivez **Paramètres → Appareils et services → Ajouter une intégration → Music Assistant** dans Home Assistant.
 3. **Ouvrir Music Assistant** — Choisissez l’expérience complète. Dans **Paramètres → Musique → Ajouter une source musicale**, choisissez Qobuz et saisissez les identifiants dans Music Assistant uniquement.
-4. Dans le sélecteur de lecteurs, activez **Lire sur cet appareil → Activer** (*Play on this device → Enable*). Sélectionnez **Cet appareil** (*This device*). Réglez le lecteur et Windows à faible volume avant le premier essai. Lancez un morceau et vérifiez la provenance Qobuz, puis mettez-le en pause.
-
-**Gardez cet onglet ouvert jusqu’à l’association de l’étape 5.** L’EXE attend exactement un lecteur Web Sendspin actif et disponible et une seule instance Qobuz disponible. Si plusieurs navigateurs ont activé leur lecteur, désactivez les lecteurs Web inutiles avant de continuer.
+4. Laissez **une seule source Qobuz disponible**. Pour une enceinte réseau, vérifiez qu’elle est visible dans **Paramètres → Lecteurs**. Vous pouvez faire un premier essai à faible volume dans Music Assistant. L’activation du lecteur Web est facultative depuis la version 1.1.
 
 ### 4. Alexa
 
@@ -72,60 +80,101 @@ L’import automatique protège les modèles personnalisés. En cas de refus, v�
 
 ### 5. Audio
 
-1. Cliquez sur **Associer le serveur**, puis validez la connexion Home Assistant dans le navigateur.
-2. Ouvrez **Sortie audio Windows**. Si nécessaire, cliquez sur **Détecter** pour actualiser les sorties DirectSound. Choisissez la sortie reliée aux haut-parleurs de ce PC. Évitez une sortie virtuelle ou un téléviseur sélectionné par erreur.
-3. Cliquez sur **Associer cette sortie** et confirmez. Le lecteur autonome Sendspin utilise cette sortie. Après l’association, vous pouvez fermer l’onglet du lecteur Web.
+Cliquez sur **Associer le serveur**, puis validez la connexion dans le navigateur. Choisissez ensuite le parcours qui correspond à votre foyer.
+
+| Où écouter | Comment procéder |
+| --- | --- |
+| Sur ce PC | Sous **Sortie audio Windows**, cliquez sur **Détecter**, choisissez vos haut-parleurs puis **Associer cette sortie**. Le lecteur autonome Sendspin devient la sortie du salon. |
+| Uniquement sur des enceintes réseau | Cliquez sur **Choisir les enceintes**. Affectez le salon et éventuellement la cuisine dans [Pièces](#enceintes-du-foyer). Vous pouvez laisser la sortie Windows vide. |
+| Sur le PC et une enceinte réseau | Associez la sortie du PC, puis choisissez **Ce PC** dans une pièce et l’enceinte dans l’autre. |
 
 <details>
-<summary>Voir où choisir les haut-parleurs du PC</summary>
+<summary>Voir les deux choix de l’écran Audio</summary>
 
-![Écran Audio avant l’association, avec le bouton Détecter à droite de la liste des sorties Windows](docs/sortie-windows.png)
+![Association du serveur, choix des enceintes et détection de la sortie Windows](docs/sortie-windows.png)
 
 </details>
 
 ### 6. Démarrage
 
-Cliquez sur **Activer** pour les prochaines ouvertures de session Windows, puis sur **Démarrer le relais** pour cette session. Acceptez la liaison de la skill de développement au relais HTTPS si elle correspond à votre foyer. Attendez **En ligne** et effectuez l’essai ci-dessous.
+1. Pour une adresse fixe, suivez [Tunnel Alexa](#tunnel-alexa) avant de démarrer. Sans domaine, le tunnel temporaire fonctionne par défaut.
+2. Cliquez sur **Activer** pour les prochaines ouvertures de session Windows, puis sur **Démarrer le relais** pour cette session. Confirmez la liaison de la skill de développement du foyer.
+3. Restez sur **Démarrage** jusqu’au [test automatique](#vérifications-finales). Consultez le détail sous les boutons de démarrage.
 
-Le PC doit rester allumé et connecté. Le démarrage automatique se produit à l’ouverture de la session Windows du foyer et ne lance aucun morceau. Les demandes signées d’Amazon transitent par un [tunnel Cloudflare de développement](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). Le mot de passe Qobuz reste dans Music Assistant. L’adresse du tunnel peut changer après une coupure. La reconnexion est automatique, mais Amazon peut mettre plusieurs minutes à utiliser la nouvelle adresse.
-
-## Vérifications finales
-
-Avant de laisser le système au foyer, vérifiez ces points dans l’ordre.
-
-- [ ] **Tableau de bord** indique que Music Assistant est accessible, que Qobuz est connecté, que la sortie est disponible et que le relais Alexa est connecté.
-- [ ] Dans **Lecteur Qobuz**, cherchez un album, puis cliquez sur **Écouter**. La file du PC est remplacée. Vérifiez que le son vient des bons haut-parleurs. Essayez pause, reprise et titre suivant.
-- [ ] Fermez l’onglet du lecteur Web et vérifiez que le lecteur autonome fonctionne toujours.
-- [ ] Dans **Console Alexa → Test → Alexa Simulator**, saisissez « ouvre studio maison ». Attendez « Studio Maison est prêt », puis saisissez « joue au salon le titre get lucky daft punk ». Vérifiez le titre et le son. L’outil de profilage de l’onglet Build ne diffuse aucune musique.
-- [ ] Essayez « demande à studio maison de mettre la musique en pause au salon ». Le lecteur doit passer en pause. « Stop » seul ferme le dialogue.
-- [ ] À la prochaine ouverture de session Windows, vérifiez dans **Diagnostic** que le démarrage est activé, attendez la connexion et relancez un titre sans ouvrir le lecteur Web.
-
-Le statut **En ligne** ne suffit pas à confirmer le son. La version publiée a été vérifiée sur un profil de test isolé et sur un foyer déjà configuré. Le parcours complet sur un deuxième PC vierge, le microphone d’un Echo et les Phantom Ultimate restent à valider en situation réelle.
+Le PC doit rester allumé, connecté au réseau, avec la session Windows du foyer ouverte. Le démarrage ne lance aucun morceau. Vous pouvez fermer la fenêtre de Studio Maison et le navigateur.
 
 ## Enceintes du foyer
 
-**Le bouton Détecter de l’étape Audio liste les sorties Windows de ce PC.** Il ne recherche pas toutes les enceintes du réseau. Une enceinte n’apparaît ici que si Windows la présente comme une sortie DirectSound. Le relais du mode PC envoie les commandes à un seul lecteur Sendspin associé. « Salon » désigne ce PC. La cuisine et les transferts sont désactivés.
+**Pièces** interroge Music Assistant sur le serveur associé. **Audio → Détecter** cherche les sorties audio Windows de ce PC. Ces deux listes répondent à des besoins différents.
 
-Vous pouvez tester une enceinte réseau directement dans Music Assistant.
+1. Allumez les enceintes sur le même réseau domestique que Music Assistant. Pour les Phantom, préparez la paire stéréo des 108 dB dans l’application Devialet et laissez la 98 dB indépendante. Consultez le [protocole d’essai Phantom Ultimate](DEVIALET.md).
+2. Dans **Music Assistant → Paramètres → Lecteurs → Prise en charge des lecteurs** (*Settings → Players → Player support*), activez le protocole compatible. Selon le matériel, utilisez [AirPlay](https://www.music-assistant.io/player-support/airplay/), [Google Cast](https://www.music-assistant.io/player-support/google-cast/), [DLNA](https://www.music-assistant.io/player-support/dlna/) ou Sonos. Terminez tout appairage demandé et vérifiez le volume. La découverte peut prendre plusieurs minutes.
+3. Si le relais fonctionne, utilisez **Réglages → Arrêter le relais** avant de modifier les affectations. Dans **Pièces**, la détection se lance à l’ouverture. Cliquez sur **Actualiser les lecteurs** pour recommencer. Les appareils qui nécessitent une intervention sont signalés sous **Lecteurs à vérifier**.
+4. Choisissez un lecteur pour **Salon** et, si nécessaire, un autre pour **Cuisine**. Laissez la cuisine désactivée si vous n’avez qu’un lecteur. Une paire stéréo doit apparaître comme un seul lecteur indépendant. Les groupes Music Assistant, les autres lecteurs Sendspin et les appareils sans identité ou volume vérifiables ne sont pas sélectionnables.
+5. Commencez à faible volume. Le plafond initial est de **5 %**. Vous pouvez choisir de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Cliquez sur **Enregistrer les pièces**, puis sur **Continuer vers Démarrage** et relancez le relais.
 
-1. Allumez-la et vérifiez qu’elle est sur le même réseau local que le serveur Music Assistant. Si vous avez deux Phantom destinées au salon, préparez la paire stéréo dans l’application Devialet.
-2. Ouvrez **Music Assistant** depuis le tableau de bord, puis **Paramètres → Lecteurs → Prise en charge des lecteurs** (*Settings → Players → Player support*). Vérifiez la présence du protocole annoncé par l’enceinte. Ajoutez-le si nécessaire.
-3. Consultez la liste des lecteurs dans Music Assistant. La découverte peut prendre environ une minute pour [AirPlay](https://www.music-assistant.io/player-support/airplay/) ou [Google Cast](https://www.music-assistant.io/player-support/google-cast/), et jusqu’à cinq minutes pour certains appareils [DLNA/UPnP](https://www.music-assistant.io/player-support/dlna/).
-4. Sélectionnez l’enceinte dans Music Assistant, terminez son appairage si demandé, réduisez son volume et écoutez un titre dans une seule pièce à la fois. Si plusieurs protocoles présentent la même enceinte, retenez la destination qui fonctionne.
+![Exemple de configuration du salon sur le PC et de la cuisine sur une enceinte AirPlay](docs/pieces.png)
 
-**Voir l’enceinte dans Music Assistant ne la sélectionne pas dans Studio Maison.** Pour le projet salon et cuisine, consultez le [protocole Phantom Ultimate](DEVIALET.md) et le [guide technique à deux zones](INSTALLATION.md#1-vérifier-la-musique-sans-alexa-ni-accès-entrant). L’assistant Web du dépôt prépare des réglages à partir d’identifiants saisis manuellement. Il ne déploie pas ces deux zones dans l’EXE.
+Le plafond limite les commandes de Studio Maison sur le curseur du lecteur. Enregistrer un plafond ne change pas le niveau actuel. Si celui-ci est supérieur au plafond ou inconnu, la lecture est bloquée. Vérifiez aussi le volume Windows et les commandes physiques. Une enceinte absente ou remplacée doit être vérifiée avant de la réaffecter. Aucune commande ne bascule automatiquement sur une autre sortie.
+
+Dans **Lecteur Qobuz**, sélectionnez la pièce avant de lancer un résultat. Le bouton **Écouter** remplace la file de cette pièce. Changer de pièce dans l’interface laisse la musique en cours sur la première. Le transfert de file entre pièces reste réservé au [pilote Lambda séparé](INSTALLATION.md).
+
+<details>
+<summary>Voir le lecteur Qobuz et le sélecteur de pièce</summary>
+
+![Lecteur Qobuz avec sélection du salon ou de la cuisine, plafond et recherche](docs/lecteur.png)
+
+</details>
+
+## Tunnel Alexa
+
+Les demandes signées d’Amazon transitent par Cloudflare jusqu’au relais de ce PC. Les identifiants Qobuz restent dans Music Assistant. Un seul PC doit gérer la destination d’une skill.
+
+| Mode | Usage |
+| --- | --- |
+| [Tunnel temporaire](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Actif par défaut. Aucune configuration Cloudflare. Après une coupure, la nouvelle adresse peut demander plusieurs minutes à Amazon. |
+| Tunnel nommé | Adresse stable avec un domaine géré par Cloudflare et un jeton de tunnel dédié au foyer. L’application réutilise la même URL après une coupure ou un redémarrage de Windows. |
+
+### Configurer une adresse fixe
+
+1. Dans **Tunnel Alexa**, arrêtez le relais s’il est actif. Ouvrez [Cloudflare](https://dash.cloudflare.com/). Dans **Networking → Tunnels**, créez un tunnel dédié au foyer et choisissez un sous-domaine libre, par exemple `alexa.example.org`. Suivez [les instructions Cloudflare](https://developers.cloudflare.com/tunnel/get-started/) pour préparer le domaine.
+2. Copiez [le jeton du tunnel](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/) uniquement. Si Cloudflare affiche une commande d’installation, ne prenez que la valeur du jeton. L’EXE contient déjà le connecteur. Ne lancez aucun service Cloudflare supplémentaire avec ce jeton.
+3. Dans **Routes → Add route → Published application**, indiquez le sous-domaine choisi, laissez le chemin vide et définissez le service **HTTP** avec pour destination `127.0.0.1:17831`. L’URL complète est **`http://127.0.0.1:17831`**. Publiez uniquement ce relais. Ne créez aucune route vers Home Assistant ou Music Assistant.
+4. Dans Studio Maison, saisissez le nom d’hôte seul et collez le jeton dans le champ masqué. Cliquez sur **Enregistrer l’adresse fixe**, puis **Démarrage et test → Démarrer le relais**. Si Cloudflare attend la connexion du tunnel avant d’afficher les routes, faites cette étape avant de terminer l’étape 3.
+5. Attendez la confirmation du simulateur Amazon. Le premier changement d’adresse peut prendre plusieurs minutes. Ensuite, le redémarrage automatique garde la même destination. La VM, le réseau, Cloudflare et Alexa ont toujours besoin de démarrer et de répondre.
+
+![Configuration du tunnel et URL locale du relais Alexa](docs/tunnel.png)
+
+Le jeton est conservé dans le profil protégé de l’utilisateur Windows. Ne le partagez pas dans une capture, un message ou un dépôt Git. Pour le renouveler, arrêtez le relais et enregistrez le nouveau jeton. **Revenir au tunnel temporaire** retire la configuration fixe du PC. Le tunnel et son DNS restent dans le compte Cloudflare.
+
+**Arrêter le relais** rétablit volontairement le service précédent de la skill. Au lancement suivant, Amazon peut donc redemander un délai de propagation. Pour préserver la destination fixe au quotidien, laissez le relais fonctionner et fermez simplement la fenêtre.
+
+## Vérifications finales
+
+Le test silencieux démarre à la dernière étape dès la confirmation d’Amazon. Si le relais attend toujours sa connexion après environ une minute, l’assistant affiche un premier bilan puis le renouvelle après confirmation. Relancez-le à tout moment avec **Diagnostic → Tester le foyer**.
+
+![Exemple de bilan dans Diagnostic avec deux pièces fictives](docs/bilan.png)
+
+Le bilan contrôle l’identité du serveur, l’accès au catalogue Qobuz, les lecteurs affectés, leur niveau et le démarrage Windows de cette copie. Pour Alexa, il utilise le résultat du dernier essai d’ouverture du simulateur sur la connexion active. Il ne modifie ni le volume ni les files d’attente.
+
+- [ ] Dans **Lecteur Qobuz**, choisissez **Salon**. Lancez un morceau à faible volume, vérifiez la provenance du son, puis essayez la pause, la reprise et le titre suivant.
+- [ ] Si vous avez configuré **Cuisine**, testez-la séparément et vérifiez que seule la bonne pièce répond.
+- [ ] Dans **Console Alexa → Test → Alexa Simulator**, saisissez « ouvre studio maison ». Attendez « Studio Maison est prêt », puis saisissez « joue au salon le titre get lucky daft punk ». Vérifiez le son. Le profileur de l’onglet Build ne diffuse aucune musique.
+- [ ] Essayez « demande à studio maison de mettre la musique en pause au salon ». Pour la cuisine, essayez « joue dans la cuisine le titre la bohème » après ouverture de la skill. « Stop » seul ferme le dialogue.
+- [ ] À la prochaine ouverture de session Windows, contrôlez la connexion et relancez un titre sans ouvrir le lecteur Web.
+
+Les captures utilisent un foyer de démonstration. La nouvelle version a été contrôlée avec un profil isolé et en lecture seule sur un foyer déjà équipé. Les commandes à deux pièces et le tunnel nommé ont été testés en simulation. Un deuxième PC vierge, le routage sur un domaine Cloudflare réel, le microphone d’un Echo et les Phantom Ultimate restent à valider sur place.
 
 ## Réglages disponibles
 
-| Besoin | Où intervenir dans la version 1.0 |
+| Besoin | Où intervenir |
 | --- | --- |
-| Nom du foyer, démarrage Windows, marche et arrêt du relais | **Réglages** dans Studio Maison. Fermer la fenêtre laisse le relais actif. |
-| Changer les haut-parleurs | **Réglages → Arrêter le relais → Modifier la sortie**. Choisissez la sortie, associez-la puis redémarrez le relais. |
-| Changer de serveur ou de skill | Arrêtez le relais. Utilisez **Serveur et comptes → Configurer** ou **Identifiant de la skill Alexa → Changer de skill**. Une nouvelle association serveur demande de réassocier la sortie. |
-| Volume du PC | Commandes du lecteur jusqu’à **5 %**. Ce plafond logiciel est fixe dans l’EXE. Le mélangeur Windows et les commandes physiques restent indépendants. |
-| Compte et catalogue Qobuz, protocoles et lecteurs réseau | **Music Assistant**. Les réglages propres aux enceintes dépendent aussi du fabricant. |
-| Paires stéréo, affectation salon et cuisine, plafonds par pièce | Hors du mode PC de l’EXE. Voir [Devialet](DEVIALET.md) et le [pilote à deux zones](INSTALLATION.md). |
-| Adresse Cloudflare fixe, déploiement Lambda ou gestion de plusieurs logements depuis une même fenêtre | Aucun réglage intégré dans cette version. |
+| Nom du foyer, démarrage Windows, marche et arrêt du relais | **Réglages**. Fermer la fenêtre laisse le relais actif. |
+| Changer les haut-parleurs du PC | **Réglages → Arrêter le relais → Modifier la sortie**. Associez la sortie, vérifiez les affectations dans **Pièces**, puis relancez le relais. |
+| Affecter les lecteurs et régler les plafonds | **Pièces**. Salon obligatoire et cuisine facultative. |
+| Changer de serveur ou de skill | Arrêtez le relais. Utilisez **Serveur et comptes → Configurer** ou **Identifiant de la skill Alexa → Changer de skill**. Une nouvelle association serveur remplace les réglages locaux. |
+| Compte et catalogue Qobuz, protocoles réseau | **Music Assistant**. La création de la paire stéréo dépend de l’application du fabricant. |
+| Adresse fixe ou temporaire | **Tunnel Alexa**. Le domaine et le jeton se préparent dans le compte Cloudflare du foyer. |
 
 <details>
 <summary>Voir l’écran Réglages avec des données de démonstration</summary>
@@ -140,13 +189,14 @@ Vous pouvez tester une enceinte réseau directement dans Music Assistant.
 | --- | --- |
 | **Installer le serveur** reste grisé | Cliquez sur **Vérifier le PC** et corrigez le problème indiqué. Si le relais est déjà en marche, arrêtez-le avant de modifier le serveur. |
 | La VM est introuvable | Vérifiez VirtualBox, la carte réseau en pont et le réseau domestique. Si la VM démarre encore, patientez puis cliquez sur **Détecter la VM**. |
-| **Associer le serveur** échoue | Vérifiez l’adresse, le Skill ID, la connexion Qobuz et la présence d’un seul lecteur Web disponible. Revenez aux étapes 3 et 4. |
-| La lecture est refusée à cause du volume | Vérifiez le volume du lecteur Sendspin dans Music Assistant. Ramenez-le à 5 % ou moins avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
+| **Associer le serveur** échoue | Vérifiez l’adresse, le Skill ID et la présence d’une seule source Qobuz disponible. Revenez aux étapes 3 et 4. |
+| La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
+| Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
+| Le tunnel nommé ne se connecte pas | Vérifiez le domaine, la route HTTP locale, le jeton et le port 17831. La version 1.1 ne bascule pas sur une adresse aléatoire en cas d’erreur. |
+| La restauration reste en attente | Utilisez **Réglages → Restaurer la destination Alexa** si le relais est arrêté et que vous souhaitez abandonner le point d’entrée précédent. |
 | Le son sort au mauvais endroit ou reste muet | Vérifiez le lecteur, la sortie DirectSound associée, le volume Windows et le son de l’appareil. Après une longue pause, relancez un titre si le lecteur est au repos. |
 | Alexa annonce « Launch Request » ou « Intent » | Vérifiez le mode Development, attendez la fin de la reconnexion, fermez le dialogue et rouvrez la skill. Consultez [le guide du relais](ALEXA-PC.md). |
 | Le démarrage est géré par une autre copie | Désactivez-le depuis la copie d’origine avant de l’activer ici. Un seul PC doit gérer la destination d’une même skill. |
-
-**Mise à jour** — Arrêtez le relais, quittez Studio Maison et ouvrez le nouvel EXE depuis un dossier extérieur à l’installation. Le programme conserve l’ancienne version lors du remplacement. Les données du foyer restent dans le profil Windows.
 
 ## Vérification et compilation pour le développement
 

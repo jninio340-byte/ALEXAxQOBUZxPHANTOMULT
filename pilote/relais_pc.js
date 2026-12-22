@@ -92,7 +92,9 @@ function fileCommandes(execution) {
 
 function creerServeur() {
   const {STUDIO_ROUTE: route, STUDIO_SKILL: skill, STUDIO_PYTHON: python, STUDIO_SCRIPT: script} = process.env;
+  const sonde = process.env.STUDIO_SONDE;
   if (!/^[a-f0-9]{48}$/.test(route) || !/^amzn1\.ask\.skill\.[a-zA-Z0-9-]{1,230}$/.test(skill) ||
+      (sonde !== undefined && !/^[a-f0-9]{48}$/.test(sonde)) ||
       !isAbsolute(python || "") || !isAbsolute(script || "")) throw new Error("Configuration invalide");
   const signatures = new SkillRequestSignatureVerifier();
   const dates = new TimestampVerifier(TOLERANCE);
@@ -119,6 +121,12 @@ function creerServeur() {
       const brut = Buffer.concat(blocs);
       if (!isUtf8(brut)) return finir(400);
       const texte = brut.toString("utf8");
+      // Rejet de la sonde anonyme, avec un marqueur propre à cette exécution.
+      // Aucun accès au pilote ni à la file de commandes par cette branche.
+      if (sonde && texte === "{}") {
+        res.setHeader("X-Studio-Sonde", sonde);
+        return finir(400);
+      }
       const commande = reduire(JSON.parse(texte), skill);
       await dates.verify(texte);
       // Vérifier le texte UTF-8 d’origine, sans jamais sérialiser à nouveau le JSON reçu.
@@ -138,7 +146,8 @@ if (require.main === module) {
   try {
     const serveur = creerServeur();
     serveur.on("error", () => process.exit(1));
-    serveur.listen(0, "127.0.0.1", () => console.log("READY " + serveur.address().port));
+    serveur.listen(process.env.STUDIO_SONDE ? 17831 : 0, "127.0.0.1",
+                   () => console.log("READY " + serveur.address().port));
   } catch { process.exitCode = 1; }
 }
 

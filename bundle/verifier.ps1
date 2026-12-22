@@ -121,6 +121,9 @@ def hors_ligne(*a, **k):
 socket.socket.connect = socket.getaddrinfo = hors_ligne
 import acces_pc, alexa_console, alexa_pc, assistant_alexa, bureau, connexion_pc, console_pc
 import controle_pc, lambda_function, processus_pc, sendspin_pc, simulateur, simulation, surveillance_pc
+import pieces_pc, tunnel_pc
+assert tunnel_pc.etat_tunnel({}) == {"fixe": False, "hote": ""}
+assert bureau.executer({"action":"bilan"})["pret"] is False
 app = Path.cwd()
 assert sys.flags.isolated and Path(sys.executable) == app/"runtime/python/python.exe"
 assert (app/"runtime/python/pythonw.exe").is_file()
@@ -190,9 +193,16 @@ Write-Output 'OK'
             throw 'Le lecteur et la source du foyer ne sont pas disponibles.'
         }
         $sortiesRE = $appel.Invoke($client,[object[]]@('sorties',$null,25,$false)).GetAwaiter().GetResult()
-        if (-not $sortiesRE['ok'] -or $sortiesRE['sorties'] -notcontains $courant['sortie']) {
+        if ($courant['natif'] -and (-not $sortiesRE['ok'] -or $sortiesRE['sorties'] -notcontains $courant['sortie'])) {
             throw 'Sortie du foyer absente de la liste détectée par le bundle.'
         }
+        $inventaire = $appel.Invoke($client,[object[]]@('enceintes',$null,30,$false)).GetAwaiter().GetResult()
+        if (-not $inventaire['ok'] -or -not $inventaire['pieces'].Count -or -not $inventaire['enceintes'].Count) {
+            throw 'Inventaire du foyer incomplet.'
+        }
+        $bilan = $appel.Invoke($client,[object[]]@('bilan',$null,70,$false)).GetAwaiter().GetResult()
+        if (-not $bilan['ok'] -or $bilan['controles'].Count -lt 4) { throw 'Bilan de fin incomplet.' }
+        Write-Output ("Inventaire et bilan silencieux du foyer. {0} pièce(s), {1} contrôles, résultat des services {2}." -f $inventaire['pieces'].Count,$bilan['controles'].Count,$bilan['pret'])
         $argsRecherche = [Collections.Generic.Dictionary[string,object]]::new()
         $argsRecherche.Add('intention','TitreSalon')
         $argsRecherche.Add('valeur','get lucky daft punk')

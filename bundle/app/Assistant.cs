@@ -64,14 +64,14 @@ namespace StudioMaison
             switch(etape){
                 case 0:
                     h=etat.Oui("profil")?"Votre foyer":"Bienvenue dans Studio Maison";
-                    introduction="Commencez sur le PC de la maison. Les enceintes pourront être ajoutées plus tard.";
+                    introduction="Préparez le PC de la maison et choisissez où écouter votre musique.";
                     p.Children.Add(NomFoyer());
                     p.Children.Add(Trou(0,22));
                     p.Children.Add(Presentation("server","Préparer le serveur","Home Assistant et Music Assistant pilotent la musique sur votre réseau."));
                     p.Children.Add(Filet());
                     p.Children.Add(Presentation("mic","Connecter vos comptes","Vous validerez Qobuz et Amazon dans le navigateur, sans communiquer vos mots de passe à Studio Maison."));
                     p.Children.Add(Filet());
-                    p.Children.Add(Presentation("speaker","Choisir la sortie du PC","Sendspin permet ensuite d’écouter de la musique même lorsque le navigateur est fermé."));
+                    p.Children.Add(Presentation("speaker","Choisir les lecteurs","Écoutez sur ce PC ou affectez les enceintes de Music Assistant au salon et à la cuisine."));
                     if(etat.Oui("profil")) {p.Children.Add(Trou(0,18));p.Children.Add(Aide("Ce PC possède déjà un foyer associé. Vous pouvez vérifier chaque étape sans recommencer l’installation."));}
                     break;
                 case 1:
@@ -90,14 +90,15 @@ namespace StudioMaison
                     p.Children.Add(Alexa());
                     break;
                 case 4:
-                    h="Haut-parleurs du PC";
-                    introduction="Associez d’abord le serveur, puis choisissez la sortie qui diffusera la musique.";
+                    h="Où écouter la musique ?";
+                    introduction="Associez le serveur une seule fois, puis choisissez les haut-parleurs du PC ou vos enceintes réseau.";
                     p.Children.Add(SortiesAudio());
                     break;
                 case 5:
                     h="Démarrage et vérification";
-                    introduction="Le relais transmet les commandes du salon à ce PC. Il utilise un tunnel HTTPS de développement via Cloudflare.";
-                    p.Children.Add(PiloterRelais());p.Children.Add(Filet());p.Children.Add(Demarrage());
+                    introduction="Activez le démarrage Windows et lancez le relais. Le test silencieux démarrera dès la confirmation d’Amazon.";
+                    p.Children.Add(Commandes(Lien("Pièces et plafonds",()=>Aller(5),"speaker"),Lien(etat.Oui("fixe")?"Tunnel Alexa fixe":"Configurer une adresse fixe",()=>Aller(6),"cloud")));
+                    p.Children.Add(Filet());p.Children.Add(Demarrage());p.Children.Add(Filet());p.Children.Add(PiloterRelais());
                     p.Children.Add(Filet());p.Children.Add(T("Une fois connecté, ouvrez Test dans Studio Maison et dites « ouvre studio maison », puis « joue au salon le titre Get Lucky de Daft Punk ».",14,Gris));
                     p.Children.Add(Trou(0,9));p.Children.Add(Commandes(Bouton("Ouvrir la console Alexa",ConsoleAlexa,false,"open")));
                     break;
@@ -109,8 +110,14 @@ namespace StudioMaison
                 if(etape==1&&!Services.Adresse(adresse)){Afficher("Détectez d’abord Home Assistant ou indiquez l’adresse IPv4 privée du serveur.",true);return;}
                 Etape(etape+1);
             },true,"arrow");
-            var contenu=P(T(h,23,Encre,650),Trou(0,7),T(introduction,14.5,Gris),Trou(0,22),p,Trou(0,9),Filet(),Duo(retour,suivant));
-            return P(Boite(ligne,"White",13,6),Trou(0,16),Boite(contenu,"White",15,25));
+            var contenu=P(T(h,23,Encre,650),Trou(0,7),T(introduction,14.5,Gris),Trou(0,22),p);
+            var page=P(Boite(ligne,"White",13,6),Trou(0,16),Boite(contenu,"White",15,25));
+            if(etape==5){
+                page.Children.Add(Trou(0,16));page.Children.Add(Bilan());
+                page.Children.Add(Trou(0,16));page.Children.Add(Duo(retour,suivant));
+            }
+            else {contenu.Children.Add(Filet());contenu.Children.Add(Duo(retour,suivant));}
+            return page;
         }
         private UIElement Presentation(string ico,string entete,string texte){
             var grid=Colonnes(42,14,-1);Placer(grid,Badge(ico,42));Placer(grid,P(T(entete,15,Encre,650),Trou(0,3),T(texte,14,Gris)),2);return grid;
@@ -182,7 +189,7 @@ namespace StudioMaison
                 Trou(0,9),Commandes(Bouton("Ouvrir Home Assistant",()=>PageHA("/"),false,"open")),Trou(0,11),
                 Presentation("install","2. Ajoutez Music Assistant","Installez et démarrez l’application officielle ou sélectionnez votre serveur existant."),
                 Trou(0,9),Commandes(Bouton("Ajouter l’intégration",()=>PageHA("/_my_redirect/config_flow_start/?domain=music_assistant"),false,"open")),Trou(0,11),
-                Presentation("note","3. Ajoutez Qobuz et activez le lecteur Web","Dans Musique, ajoutez Qobuz. Dans Lecteurs, choisissez « Lire sur cet appareil ». Conservez un seul lecteur Web actif pendant l’association."),
+                Presentation("note","3. Ajoutez Qobuz","Dans Musique, activez une seule source Qobuz. Pour vos enceintes réseau, vérifiez les protocoles dans Paramètres → Lecteurs. Le lecteur Web est facultatif."),
                 Trou(0,9),Commandes(Bouton("Ouvrir Music Assistant",()=>AccueilMA(false),true,"open"),Lien("Sources musicales",()=>AccueilMA(true))));
         }
         private string Identifiant(){return skill.Trim();}
@@ -222,9 +229,9 @@ namespace StudioMaison
         }
         private void AssocierServeur(){
             if(!Services.Adresse(adresse)||Identifiant().Length<30){Afficher("Indiquez l’IPv4 du serveur et l’identifiant de la skill dans les étapes précédentes.",true);return;}
-            if(etat.Oui("profil")&&!Confirmer("Remplacer l’association locale de ce PC ? Vous devrez ensuite associer à nouveau sa sortie audio. Les comptes externes ne seront pas supprimés."))return;
+            if(etat.Oui("profil")&&!Confirmer("Remplacer l’association locale ? Il faudra reconfigurer les sorties, les pièces et le tunnel fixe. Les comptes externes seront conservés."))return;
             _=ActionLocale("Autorisez Music Assistant dans le navigateur, puis revenez ici…",
-                ()=>service.Appel("connecter",new {adresse,skill=Identifiant()},350));
+                ()=>service.Appel("connecter",new {adresse,skill=Identifiant()},350),r=>{if(r.Oui("ok"))bilan=null;});
         }
         private UIElement SortiesAudio(){
             var assoc=Bouton(etat.Oui("profil")?"Réassocier le serveur":"Associer le serveur",AssocierServeur,false,"open");
@@ -242,15 +249,22 @@ namespace StudioMaison
                 var item=devices.SelectedItem as ComboBoxItem;
                 if(item==null){Afficher("Choisissez une sortie audio.",true);return;}
                 if(!Confirmer("Utiliser « "+item.Content+" » pour le lecteur autonome de ce foyer ?"))return;
-                _=ActionLocale("Appairage du lecteur Sendspin…",()=>service.Appel("associer",new {sortie=(string)item.Tag},95));
+                _=ActionLocale("Appairage du lecteur Sendspin…",()=>service.Appel("associer",new {sortie=(string)item.Tag},95),r=>{if(r.Oui("ok"))bilan=null;});
             },true,"speaker");
             var scanner=Bouton("Détecter",DetecterSorties,false,"refresh");
             devices.SelectionChanged+=(s,e)=>{var sel=devices.SelectedItem as ComboBoxItem;sortieChoisie=sel==null?null:(string)sel.Tag;};
             actualiserVue+=()=>{assoc.IsEnabled=!etat.Oui("relais");activer.IsEnabled=etat.Oui("profil")&&!etat.Oui("relais")&&liste.Length>0;};
-            return P(Presentation("cloud","Connexion du foyer","Gardez le lecteur Web et Qobuz actifs pour autoriser Music Assistant. Après l’appairage, le lecteur autonome fonctionnera sans Chrome."),
-                Trou(0,11),Commandes(assoc),Filet(),T("Sortie audio Windows",15,Encre,600),Trou(0,9),
+            var pieces=Bouton("Choisir les enceintes",()=>Aller(5),false,"speaker");
+            actualiserVue+=()=>{
+                pieces.IsEnabled=etat.Oui("profil");
+                assoc.Content=etat.Oui("profil")?"Réassocier le serveur":"Associer le serveur";
+            };
+            return P(Presentation("cloud","Connexion du foyer","Autorisez Music Assistant dans le navigateur. Si le serveur est déjà associé, passez directement au choix des lecteurs."),
+                Trou(0,11),Commandes(assoc),Filet(),
+                Duo(P(T("Enceintes réseau",15,Encre,600),Trou(0,4),T("Choisissez vos pièces et leurs plafonds de volume. Pour y inclure ce PC, associez d’abord sa sortie ci-dessous.",14,Gris)),pieces),
+                Filet(),T("Sortie audio Windows",15,Encre,600),Trou(0,9),
                 Duo(devices,scanner),Trou(0,12),Commandes(activer),Trou(0,6),
-                Aide(etat.Oui("relais")?"Le relais fonctionne. Arrêtez-le dans Réglages avant de modifier l’association.":"Commencez à faible volume. Les commandes de lecture sont bloquées au-dessus de 5 % dans le lecteur."));
+                Aide(etat.Oui("relais")?"Le relais fonctionne. Arrêtez-le dans Réglages avant de modifier l’association.":"Sans affectation personnalisée, le salon utilise le PC. Le plafond de ce lecteur ne dépasse jamais 5 %."));
         }
         private void DetecterSorties(){
             _=ActionLocale("Lecture des sorties audio Windows…",()=>service.Appel("sorties"),r=>{

@@ -78,7 +78,7 @@ class TestControlePC(unittest.TestCase):
             with self.subTest(invalide=invalide), self.assertRaises(Refus):
                 commande_pc(appel, PC, QOBUZ, invalide)
         for lecteur, source, limite in (("", QOBUZ, 5), (None, QOBUZ, 5), (PC, "autre", 5),
-                                        (PC, "qobuz", 5), (PC, QOBUZ, True), (PC, QOBUZ, 16)):
+                                        (PC, "qobuz", 5), (PC, QOBUZ, True), (PC, QOBUZ, 6), (PC, QOBUZ, 16)):
             with self.assertRaises(Refus):
                 commande_pc(appel, lecteur, source, intention("TitreSalon", "essai"), limite)
         appel.assert_not_called()

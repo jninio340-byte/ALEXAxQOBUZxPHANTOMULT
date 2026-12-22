@@ -166,7 +166,7 @@ class _Retour(BaseHTTPRequestHandler):
         self.wfile.write(("<!doctype html><meta charset=utf-8><title>Studio maison</title>"
                            "<script>history.replaceState(null,'','/')</script>"
                            "<h1>Studio maison</h1><p>Autorisation reçue. Vous pouvez fermer cet onglet."
-                           " Gardez celui du lecteur Music Assistant ouvert.</p>").encode())
+                           " Si vous utilisez le lecteur Web, gardez son onglet ouvert.</p>").encode())
 
 
 def autoriser(adresse):

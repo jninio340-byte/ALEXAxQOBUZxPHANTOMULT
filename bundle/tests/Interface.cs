@@ -15,7 +15,9 @@ namespace StudioMaison
     {
         public readonly List<string> Appels=new List<string>();
         public bool Profil;
-        public ServicesFictifs(bool associe):base(Path.GetTempPath()){ Profil=associe; }
+        public bool Relais;
+        public string Intention;
+        public ServicesFictifs(bool associe):base(Path.GetTempPath()){ Profil=Relais=associe; }
         internal override string Nom(){return "Maison";}
         internal override void Nom(string n){}
         internal override void Ouvrir(string cible) {throw new Exception("Navigation non prévue");}
@@ -27,8 +29,21 @@ namespace StudioMaison
         }
         internal override Task<Etat> Appel(string action,object data=null,int attente=20,bool alexa=false){
             Appels.Add(action);
+            var args=data==null?new Etat():Etat.Parser(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data));
+            if(args.ContainsKey("intention"))Intention=args.Lire("intention");
+            string piece=args.Lire("piece")=="Cuisine"?"Cuisine":"Salon";
             var e = new Etat{{"ok",true},{"demarrage",Profil},{"profil",Profil},{"natif",Profil},{"serveur",Profil},
-                {"relais",Profil},{"connecte",Profil},{"etat",Profil?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
+                {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
+                {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:7},
+                {"pieces",new[]{new Etat{{"zone","Salon"},{"cle","pc"},{"nom","Ce PC"},{"plafond",5}},
+                                new Etat{{"zone","Cuisine"},{"cle","exemple"},{"nom","Enceinte cuisine"},{"plafond",7}}}},
+                {"enceintes",new[]{new Etat{{"cle","pc"},{"nom","Ce PC"},{"protocole","Sendspin"},{"disponible",true},{"volume",4},{"maximum",5}},
+                    new Etat{{"cle","exemple"},{"nom","Enceinte cuisine"},{"protocole","AirPlay"},{"disponible",true},{"volume",3},{"maximum",15}}}},
+                {"controles",new[]{new Etat{{"nom","Music Assistant"},{"ok",true},{"message","Identité du serveur et accès au foyer confirmés."}},
+                    new Etat{{"nom","Qobuz"},{"ok",true},{"message","Catalogue accessible."}},
+                    new Etat{{"nom","Salon"},{"ok",true},{"message","Lecteur disponible à 4 %. Plafond de 5 %."}},
+                    new Etat{{"nom","Cuisine"},{"ok",true},{"message","Lecteur disponible à 3 %. Plafond de 7 %."}},
+                    new Etat{{"nom","Tunnel et Alexa"},{"ok",true},{"message","Adresse temporaire. Ouverture confirmée par le simulateur pour cette connexion."}}}},
                 {"acces",Profil},{"lecture",Profil?"playing":"idle"},{"titre",Profil?"Get Lucky":""},{"artiste",Profil?"Daft Punk":""},
                 {"album",Profil?"Random Access Memories":""},{"position",73},{"duree",369},{"volume",Profil?4:-1},
                 {"sortie",Profil?"portaudio:directsound:Speakers (Realtek(R) Audio)":""},
@@ -62,9 +77,21 @@ namespace StudioMaison
                 capture("accueil");
                 Aller(1);recherche.Text="Get Lucky";Rechercher();
                 if(!services.Appels.Contains("rechercher")||listeResultats.Children.Count<3)throw new Exception("Recherche absente");
-                capture("lecteur");Choisir("fictif");if(!services.Appels.Contains("choisir"))throw new Exception("Choix non transmis");
-                Aller(3);capture("reglages");Aller(4);capture("diagnostic");
+                capture("lecteur");Choisir("fictif");if(!services.Appels.Contains("choisir")||services.Intention!="TitreSalon")throw new Exception("Choix non transmis");
+                ChoisirPiece("Cuisine");Envoyer("Pause");
+                if(pieceActive!="Cuisine"||Plafond()!=7||services.Intention!="PauseCuisine")throw new Exception("Pièce ou plafond incorrect");
+                ChoisirPiece("Salon");
+                Aller(3);capture("reglages");
+                Etape(5);capture("fin");
+                if(!services.Appels.Contains("bilan")||bilan==null||!bilan.Oui("pret"))throw new Exception("Bilan automatique absent");
+                Aller(4);capture("diagnostic");
+                services.Relais=false;ChangerEtat(services.Appel("etat").Result);
+                Aller(5);capture("pieces");
+                if(!services.Appels.Contains("enceintes"))throw new Exception("Détection absente");
+                Aller(6);capture("tunnel");defilement.ScrollToEnd();capture("tunnel-formulaire");
+                services.Relais=true;ChangerEtat(services.Appel("etat").Result);
                 Width=930;Height=670;Aller(0);capture("compact");
+                Aller(5);capture("pieces-compact");Aller(6);capture("tunnel-compact");
             }
             Close();
         }
@@ -91,7 +118,7 @@ namespace StudioMaison
                 foreach(bool p in new[]{true,false}){
                     var moteur=new ServicesFictifs(p);var b=new Bureau(moteur);b.Essai(args[0],moteur);
                 }
-                Console.WriteLine("OK. Ouverture vierge et foyer actif, six étapes, commandes, recherche et choix Qobuz simulés, captures WPF.");
+                Console.WriteLine("OK. Foyer vierge et actif, six étapes, pièces, tunnel, contrôle automatique et lecteur Qobuz simulés, captures WPF.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

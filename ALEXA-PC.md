@@ -1,15 +1,22 @@
 # Commander Qobuz depuis la console Alexa
 
-Avec [StudioMaison.exe](BUREAU.md), les composants locaux sont fournis et les actions sont accessibles depuis **Installation** et **Réglages**. Les commandes de préparation manuelle ci-dessous concernent la copie de développement.
+**Avec [Studio Maison 1.1 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert plus de lecteur Web.
 
-Dans ce mode de développement, **le salon désigne le lecteur associé au PC**. Le lecteur Sendspin autonome fonctionne sans onglet Chrome. La cuisine et les transferts sont désactivés. Le relais utilise la session Qobuz déjà configurée dans Music Assistant. Il ne demande aucun mot de passe Qobuz.
+| Choix dans l’EXE | Fonctionnement du relais |
+| --- | --- |
+| **Audio** | Associez la sortie du PC pour écouter avec le lecteur Sendspin autonome. Sur une installation existante sans affectation, « salon » continue de désigner le PC. |
+| [**Pièces**](BUREAU.md#enceintes-du-foyer) | Choisissez le salon et, si nécessaire, la cuisine parmi les lecteurs compatibles de Music Assistant. Le relais accepte les lecteurs individuels identifiables pour AirPlay, Google Cast, DLNA et Sonos, avec contrôle du volume. Chaque pièce a une destination distincte. Le PC peut servir dans une seule pièce, ou dans aucune. La commande de transfert reste réservée au pilote Lambda. |
+| [**Tunnel Alexa**](BUREAU.md#tunnel-alexa) | Conservez le tunnel rapide à adresse variable ou configurez un tunnel nommé avec le domaine et le jeton du foyer. Seul le relais reçoit les requêtes d’Alexa. |
+| [**Diagnostic**](BUREAU.md#vérifications-finales) | Relancez le bilan silencieux de fin d’installation. Il vérifie le serveur, la recherche Qobuz, les lecteurs et volumes, le dernier contrôle de routage Alexa de cette connexion et le démarrage Windows. Confirmez ensuite le son en lançant un titre dans chaque pièce à tour de rôle. |
+
+Les scripts et les fichiers `.cmd` de ce guide concernent la copie de développement. Ils ne sont pas nécessaires pour utiliser l’EXE. **Un seul PC doit gérer la destination d’une même skill.**
 
 ## Utiliser le PC déjà associé
 
-1. Ouvrez votre session Windows. La tâche démarre la VM existante en arrière-plan si elle est éteinte ou enregistrée, attend Music Assistant, puis lance **Studio Maison PC**. Une VM déjà active reste en marche. Le micro du PC n’est pas utilisé. Le PC doit rester allumé et connecté au réseau.
+1. Ouvrez votre session Windows. Si le démarrage automatique est activé, la tâche reprend la VM du kit, attend Music Assistant, puis lance le relais et le lecteur Sendspin si une pièce utilise le PC. Une VM déjà active reste en marche. Le micro du PC n’est pas utilisé. Le PC doit rester allumé et connecté au réseau, même si seules les enceintes réseau diffusent la musique.
 2. Dans la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask), ouvrez **Studio Maison → Test → Development → French (FR)**. Utilisez **Alexa Simulator**. Le profileur d’intentions de l’onglet Build ne joue aucune musique.
-3. Vérifiez [Etat-Alexa-PC.cmd](Etat-Alexa-PC.cmd). Attendez **connecté**. Après une nouvelle adresse de tunnel, Amazon peut continuer à utiliser l’ancienne pendant plusieurs minutes. Le premier test automatique dit uniquement « ouvre studio maison ». Il vérifie l’adresse et la réponse du relais, sans musique.
-4. Dans le simulateur, tapez **ouvre studio maison**. Attendez la réponse « Studio Maison est prêt », puis tapez **joue au salon le titre get lucky daft punk**. Une nouvelle recherche remplace la file de lecture du PC.
+3. Vérifiez **Diagnostic** dans l’EXE, ou [Etat-Alexa-PC.cmd](Etat-Alexa-PC.cmd) depuis les sources. Attendez la confirmation du routage Amazon. Après un changement d’adresse, Amazon peut continuer à utiliser l’ancienne pendant plusieurs minutes. La sonde de routage demande « ouvre studio maison » et vérifie l’adresse et la réponse du relais, sans lancer de musique.
+4. Réglez la destination à très faible volume. Dans le simulateur, tapez **ouvre studio maison**. Attendez la réponse « Studio Maison est prêt », puis tapez **joue au salon le titre get lucky daft punk**. La lecture remplace la file de la pièce choisie.
 
 Après une commande musicale, la conversation se termine. Pour envoyer une autre commande, rouvrez la skill ou saisissez la demande complète.
 
@@ -20,12 +27,16 @@ Après une commande musicale, la conversation se termine. Pour envoyer une autre
 | Reprise | demande à studio maison de reprendre la lecture au salon |
 | Morceau suivant | demande à studio maison de passer au titre suivant au salon |
 | Arrêt de la musique | demande à studio maison d’arrêter la musique au salon |
+| Cuisine, si configurée | demande à studio maison de jouer dans la cuisine le titre get lucky daft punk |
+| Arrêt en cuisine | demande à studio maison d’arrêter la musique dans la cuisine |
 
-**« Stop » seul ferme le dialogue.** Pour couper la musique, nommez le salon. Le relais refuse les démarrages si le niveau du lecteur dépasse 5 % ou est inconnu. Le plafond agit sur la commande logicielle du lecteur, indépendamment du réglage Windows. En cas de doute sur la sortie audio, mettez le lecteur sur pause et vérifiez le mélangeur Windows.
+**« Stop » seul ferme le dialogue.** Pour couper la musique, nommez la pièce. Le relais refuse de démarrer la lecture si le volume est inconnu ou dépasse le plafond de la pièce. Le [plafond](BUREAU.md#réglages-disponibles) est initialement de **5 %**, réglable de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Il agit sur les commandes du lecteur émises par le projet. Vérifiez séparément le niveau de Windows, de l’amplificateur et de l’enceinte.
 
 ## Arrêter et reprendre
 
 La tâche démarre à la connexion de l’utilisateur Windows qui a associé le PC. Aucune durée maximale ne lui est imposée. L’ouverture de session permet de déchiffrer le profil Windows et d’utiliser les haut-parleurs. Le relais ne démarre pas avant la connexion et ne désactive ni la veille ni le verrouillage de Windows.
+
+Dans l’EXE, utilisez **Réglages** pour démarrer ou arrêter le relais et activer ou désactiver son démarrage automatique. Depuis les sources, utilisez les lanceurs ci-dessous.
 
 | Action sur ce PC | Lanceur à ouvrir |
 | --- | --- |
@@ -35,9 +46,9 @@ La tâche démarre à la connexion de l’utilisateur Windows qui a associé le 
 | Désactiver les prochains démarrages, sans interrompre la session en cours | [Desactiver-demarrage-Alexa.cmd](Desactiver-demarrage-Alexa.cmd) |
 | Réactiver le prochain démarrage | [Activer-demarrage-Alexa.cmd](Activer-demarrage-Alexa.cmd) |
 
-Un arrêt volontaire ne modifie pas l’inscription au démarrage. Pour tout arrêter, désactivez le démarrage puis arrêtez le relais. La VM reste disponible pour les autres usages. Pour désactiver aussi les tests sur le compte développeur, passez **Test** sur **Off**.
+Un arrêt volontaire ne modifie pas l’inscription au démarrage. Pour tout arrêter, coupez d’abord la lecture dans chaque pièce, désactivez le démarrage puis arrêtez le relais. Les enceintes réseau peuvent continuer leur lecture indépendamment du relais. La VM reste disponible pour les autres usages. Pour désactiver aussi les tests sur le compte développeur, passez **Test** sur **Off**.
 
-Le [superviseur](pilote/surveillance_pc.py) surveille le lecteur, la sortie audio et le tunnel. Si le tunnel s’arrête ou échoue à trois sondes consécutives, il relance le relais et réinscrit l’adresse dans Amazon sans redémarrer le lecteur. Il ne relance aucun morceau automatiquement. Si la destination a été modifiée ailleurs, il refuse de la remplacer. Après une fermeture brutale, la prochaine ouverture du lanceur vérifie la destination précédente et tente de la rétablir avant de reconnecter le PC.
+Le [superviseur](pilote/surveillance_pc.py) surveille le serveur, le tunnel et, si nécessaire, le lecteur autonome. Si le tunnel s’arrête ou échoue à trois sondes consécutives, il relance la connexion sans lancer de morceau. En mode rapide, le relais réinscrit la nouvelle adresse dans Amazon. Un tunnel nommé conserve son adresse et son chemin lors d’une reconnexion. Un arrêt volontaire rétablit le service Amazon d’origine. Si la destination a été modifiée ailleurs, le relais refuse de la remplacer.
 
 Si l’état tarde à changer, vérifiez le réseau, le service VirtualBox et l’accès Amazon. La reprise n’installe rien et ne change pas la carte réseau. Elle peut redémarrer une VM interrompue avant le dernier démarrage de Windows. Une VM en pause ou ayant planté pendant la session actuelle reste à vérifier dans VirtualBox. En cas d’adresse DHCP différente, le kit vérifie la carte de la VM et l’identité du serveur avant d’adresser le jeton à la nouvelle IP.
 
@@ -61,7 +72,7 @@ Receive-CheckedFile 'https://github.com/cloudflare/cloudflared/releases/download
 
 Autorisez uniquement le compte Amazon développeur propriétaire de la skill. Répondez **Non** à l’association AWS, qui est inutile pour ce mode. Si le profil ASK existe déjà et fonctionne, sautez sa configuration. Vérifiez que le modèle [fr-FR](pilote/fr-FR.json) est compilé et le mode Test activé. Le point d’entrée initial attendu est celui du modèle Amazon `ReflectorTemplateSkill`. Le lanceur refuse une destination personnalisée ou plusieurs régions.
 
-Pour associer le PC, activez un seul lecteur Web Sendspin et une seule instance Qobuz. Dans Music Assistant, vérifiez que le lecteur est bien celui du PC voulu. Saisissez les informations locales à l’invite suivante. Le Skill ID est accessible dans la liste des skills Amazon. L’adresse IPv4 est celle de la VM, sans port ni préfixe.
+Pour l’association historique par la commande `--connecter` ci-dessous, activez un seul lecteur Web Sendspin et une seule instance Qobuz. Dans Music Assistant, vérifiez que le lecteur est bien celui du PC voulu. Cette opération remplace l’association locale. Si l’EXE a déjà configuré ce foyer, utilisez ses réglages pour toute modification. Le Skill ID est accessible dans la liste des skills Amazon. L’adresse IPv4 est celle de la VM, sans port ni préfixe.
 
 ```powershell
 $adresse = Read-Host 'IPv4 de la VM'
@@ -87,16 +98,16 @@ Le démarrage est installé pour ce compte uniquement, sans mot de passe enregis
 
 ## Périmètre des accès
 
-- Le [tunnel temporaire Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) fait transiter les requêtes de la skill et leurs identifiants techniques. Seule la route du relais est desservie. Les interfaces de Home Assistant et de Music Assistant restent sur le réseau local.
+- Le [tunnel rapide Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) ou le [tunnel nommé](https://developers.cloudflare.com/tunnel/get-started/) fait transiter les requêtes de la skill et leurs identifiants techniques. Pour un tunnel nommé, dédiez un nom d’hôte à ce foyer et indiquez comme unique origine HTTP `http://127.0.0.1:17831`. Gardez les interfaces Home Assistant et Music Assistant sur le réseau local.
 - Le [relais](pilote/relais_pc.js) utilise les vérificateurs de signature et d’horodatage du SDK Amazon, limite la taille des requêtes et filtre la skill, la langue et le compte. Les doublons sont neutralisés en mémoire. Le [contrôleur](pilote/controle_pc.py) vérifie le lecteur et limite la recherche à l’instance Qobuz associée.
-- La [connexion](pilote/connexion_pc.py) utilise le flux de connexion Home Assistant de Music Assistant. Le jeton, l’identité du serveur, le lecteur, l’empreinte du compte Alexa et la destination à restaurer sont protégés par DPAPI dans le profil Windows. ASK CLI gère ses propres accès dans `%USERPROFILE%\.ask`. Ne copiez aucun de ces fichiers dans Git.
+- La [connexion](pilote/connexion_pc.py) utilise le flux de connexion Home Assistant de Music Assistant. Le profil protégé par DPAPI dans la session Windows contient les jetons Music Assistant et, le cas échéant, Cloudflare, l’identité du serveur, les lecteurs, l’empreinte du compte Alexa et la destination à restaurer. ASK CLI gère ses propres accès dans `%USERPROFILE%\.ask`. Ne copiez aucun de ces fichiers dans Git ni dans un autre foyer.
 - L’[API Music Assistant](https://contributors.music-assistant.io/api/) est utilisée en HTTP privé sur le port 8095. Le contrôle de l’identifiant du serveur détecte un changement d’instance. Le transport local exige un réseau de confiance. N’ouvrez aucun port du routeur pour cette méthode.
 - Le relais crée un [jeton d’intégration Music Assistant](https://github.com/music-assistant/server/blob/2.11.1/music_assistant/controllers/webserver/auth.py) de 365 jours pour le compte associé. Il vérifie chaque jour si un renouvellement est nécessaire et le prépare 30 jours avant l’échéance. Il vérifie et enregistre le nouvel accès avant de révoquer son propre ancien jeton. Des droits révoqués, un long arrêt ou une expiration du compte Amazon ou Qobuz peuvent nécessiter une nouvelle authentification.
-- La supervision ne comporte aucune minuterie de session. Le [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) reste un service de développement à adresse variable, sans garantie de disponibilité. Un nom de domaine stable nécessiterait un tunnel configuré à cet effet. Ce mode reste distinct du [déploiement à deux enceintes avec AWS](INSTALLATION.md#3-préparer-laccès-sécurisé-de-ce-foyer).
+- La supervision ne comporte aucune minuterie de session. Avec un tunnel nommé, la première configuration et les changements de destination restent soumis au délai de propagation d’Amazon. Dans les deux modes, le relais Windows fonctionne sans [déploiement Lambda](INSTALLATION.md#3-préparer-laccès-sécurisé-de-ce-foyer).
 
 ## Vérifications
 
-Le lecteur autonome a diffusé Qobuz sur les haut-parleurs du PC avec le lecteur Web au repos. Le processus du tunnel a été interrompu pendant la lecture. La file a continué et les commandes Amazon ont fonctionné sur le nouveau tunnel après environ cinq minutes de propagation. La tâche a aussi repris une VM enregistrée en mode silencieux. Le passage au-delà de deux heures a été contrôlé avec une horloge simulée. Le redémarrage physique de Windows, le microphone et les Phantom restent à vérifier.
+Le lecteur autonome a diffusé Qobuz sur les haut-parleurs du PC avec le lecteur Web au repos. Le processus du tunnel rapide a été interrompu pendant la lecture. La file a continué et les commandes Amazon ont fonctionné sur le nouveau tunnel après environ cinq minutes de propagation. La tâche a aussi repris une VM enregistrée en mode silencieux. Le passage au-delà de deux heures a été contrôlé avec une horloge simulée. Le redémarrage physique de Windows, le tunnel nommé avec un domaine réel, le microphone et les [Phantom dans les deux pièces](DEVIALET.md) restent à vérifier.
 
 Les tests automatisés emploient des données fictives. Pour les rejouer, utilisez la racine du projet.
 

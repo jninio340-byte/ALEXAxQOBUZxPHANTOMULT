@@ -1,4 +1,4 @@
-"""Passerelle Alexa de développement vers le lecteur Web de ce PC, sous Windows."""
+"""Passerelle Alexa de développement vers Music Assistant dans le foyer associé."""
 import argparse
 import json
 import os
@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from urllib.error import HTTPError, URLError
 
 from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
@@ -17,6 +17,8 @@ from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
 from console_pc import associer, changer_service, restaurer
 from controle_pc import commande_pc
 from lambda_function import NAMES, Refus
+from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
+from pieces_pc import commande_piece
 
 
 ACCUEIL = "Studio Maison est prêt. Dites, joue au salon le titre Get Lucky de Daft Punk."
@@ -26,7 +28,7 @@ FERMER = {"AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent
 def repondre(texte, ouvert=False):
     contenu = {"outputSpeech": {"type": "PlainText", "text": texte}, "shouldEndSession": not ouvert}
     if ouvert:
-        contenu["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": "Quelle commande pour le salon ?"}}
+        contenu["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": "Quelle commande musicale ?"}}
     return {"version": "1.0", "response": contenu}
 
 
@@ -54,14 +56,18 @@ def traiter(demande):
             return repondre(ACCUEIL, ouvert=True)
         service = MusicAssistant(profil["adresse"], profil["jeton"])
         service.verifier_serveur(profil["serveur"])
-        if profil.get("natif"):
+        if "pieces" in profil:
+            message = commande_piece(service, profil, intention)
+        elif profil.get("natif"):
             from sendspin_pc import verifier_sortie
             natif = profil["natif"]
             verifier_sortie(natif)
             message = commande_pc(service, natif["lecteur"], profil["qobuz"], intention,
                                   client_natif=natif["client"])
-        else:
+        elif profil.get("lecteur"):
             message = commande_pc(service, profil["lecteur"], profil["qobuz"], intention)
+        else:
+            raise Refus("Choisissez la sortie du salon dans Studio Maison.")
         return repondre(message)
     except (Refus, ErreurPC) as erreur:
         return repondre(str(erreur))
@@ -81,7 +87,7 @@ def identifier(service):
     return lecteurs[0], sources[0]
 
 
-def connecter(adresse, skill):
+def connecter(adresse, skill, bureau=False):
     if not re.fullmatch(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", skill):
         raise ErreurPC("Vérifiez l’identifiant de Studio Maison.")
     if (dossier_pc() / "lecteur.dpapi").exists() and charger_profil().get("temporaire"):
@@ -90,10 +96,24 @@ def connecter(adresse, skill):
     jeton = autoriser(adresse)
     service = MusicAssistant(adresse, jeton)
     service.verifier_serveur(serveur)
-    lecteur, qobuz = identifier(service)
-    enregistrer_profil(dict(adresse=adresse, jeton=jeton, skill=skill, lecteur=lecteur,
-                             qobuz=qobuz, serveur=serveur))
-    print("Lecteur Web et source Qobuz enregistrés pour ce profil Windows.")
+    profil = dict(adresse=adresse, jeton=jeton, skill=skill, serveur=serveur)
+    if bureau:
+        # L’EXE associe ensuite la sortie native ou une enceinte réseau explicite.
+        # Ne jamais retenir le navigateur d’un tiers comme destination par défaut.
+        sources = [p.get("instance_id") for p in service("providers", provider_type="music")
+                   if p.get("domain") == "qobuz" and p.get("available") is True]
+        if (len(sources) != 1 or not isinstance(sources[0], str)
+                or not re.fullmatch(r"qobuz--[a-zA-Z0-9_-]+", sources[0])):
+            raise ErreurPC("Activez une seule source Qobuz disponible dans Music Assistant.")
+        profil["qobuz"] = sources[0]
+        # Une instance existante peut être hébergée sur un autre ordinateur.
+        # Le choix est mémorisé à l'association, jamais déduit d'un échec de reprise.
+        if not (dossier_pc().parents[1] / "machine.id").is_file():
+            profil["serveur_externe"] = True
+    else:
+        profil["lecteur"], profil["qobuz"] = identifier(service)
+    enregistrer_profil(profil)
+    print("Music Assistant et Qobuz enregistrés pour ce profil Windows.")
 
 
 def _terminer(processus):
@@ -114,7 +134,7 @@ def _verifier_arret():
 def _demarrer(cmd, env, motif, delai, titre, rattacher):
     # Ne conserver ni l’URL du tunnel dans les journaux ni les sorties des bibliothèques.
     processus = subprocess.Popen(cmd, cwd=dossier_pc(), env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 stdout=subprocess.PIPE if motif else subprocess.DEVNULL, stderr=subprocess.STDOUT,
                                  encoding="utf-8", errors="replace",
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     pret = threading.Event()
@@ -130,6 +150,10 @@ def _demarrer(cmd, env, motif, delai, titre, rattacher):
 
     try:
         rattacher(processus)
+        if not motif:
+            # Tunnel nommé : la sonde publique identifie le relais. Ne pas dépendre
+            # du format des journaux de cloudflared ni conserver leur contenu.
+            return processus, None
         threading.Thread(target=lire, daemon=True).start()
         limite = time.monotonic() + delai
         while time.monotonic() < limite and not pret.wait(0.5):
@@ -142,18 +166,35 @@ def _demarrer(cmd, env, motif, delai, titre, rattacher):
         raise
 
 
-def verifier_route(url):
+class _SansRedirection(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def _ouvrir_sonde(demande, timeout, marqueur):
+    if marqueur:
+        return build_opener(_SansRedirection).open(demande, timeout=timeout)
+    return urlopen(demande, timeout=timeout)
+
+
+def _refus_attendu(erreur, marqueur):
+    return erreur.code == 400 and (not marqueur or (erreur.headers or {}).get("X-Studio-Sonde") == marqueur)
+
+
+def verifier_route(url, marqueur=None, pont=None):
     # Une sonde sans signature doit atteindre le relais et y être rejetée.
     demande = Request(url, data=b"{}", headers={"Content-Type": "application/json"})
     precedent = None
     for _ in range(45):
         _verifier_arret()
+        if pont is not None and pont.poll() is not None:
+            raise ErreurPC("Le tunnel fixe s’est arrêté. Vérifiez le jeton Cloudflare.")
         try:
-            with urlopen(demande, timeout=4):
+            with _ouvrir_sonde(demande, 4, marqueur):
                 raise ErreurPC("La route Alexa accepte une requête sans signature.")
         except HTTPError as erreur:
             erreur.close()
-            if erreur.code == 400:
+            if _refus_attendu(erreur, marqueur):
                 return
             diagnostic = f"HTTP {erreur.code}"
         except (URLError, TimeoutError) as exc:
@@ -166,7 +207,7 @@ def verifier_route(url):
     raise ErreurPC("La route HTTPS du relais ne répond pas.")
 
 
-def _surveiller_tunnel(pont, relais, url, limite, supervision):
+def _surveiller_tunnel(pont, relais, url, limite, supervision, marqueur=None):
     arret = dossier_pc() / "arreter"
     prochain = time.monotonic() + 60
     echecs = 0
@@ -180,11 +221,11 @@ def _surveiller_tunnel(pont, relais, url, limite, supervision):
                 prochain = time.monotonic() + 60
                 try:
                     demande = Request(url, data=b"{}", headers={"Content-Type": "application/json"})
-                    with urlopen(demande, timeout=6):
+                    with _ouvrir_sonde(demande, 6, marqueur):
                         raise ErreurPC("La route Alexa accepte une requête sans signature.")
                 except HTTPError as exc:
                     exc.close()
-                    echecs = 0 if exc.code == 400 else echecs + 1
+                    echecs = 0 if _refus_attendu(exc, marqueur) else echecs + 1
                 except (URLError, OSError):
                     echecs += 1
                 if echecs >= 3:
@@ -198,7 +239,15 @@ def session(profil, duree, rattacher, supervision=None):
     tunnel = programmes / "cloudflared.exe"
     if not node or not tunnel.is_file():
         raise ErreurPC("Node.js ou cloudflared est absent. Consultez ALEXA.md.")
-    if profil.get("temporaire"):
+    fixe = tunnel_fixe(profil)
+    route = fixe["route"] if fixe else secrets.token_hex(24)
+    chemin = "/alexa/" + route
+    marqueur = secrets.token_hex(24) if fixe else None
+    if fixe:
+        base = "https://" + fixe["hote"]
+    # « temporaire » désigne la destination gérée par le relais, y compris
+    # lorsqu'elle a survécu à une coupure. Garder l'URL fixe chez Amazon.
+    if profil.get("temporaire") and (not fixe or profil["temporaire"].get("uri") != base + chemin):
         restaurer(profil)
     if not supervision:
         service = MusicAssistant(profil["adresse"], profil["jeton"])
@@ -208,34 +257,44 @@ def session(profil, duree, rattacher, supervision=None):
             raise ErreurPC("Ouvrez Music Assistant dans le navigateur du PC associé.")
     if not profil.get("compte"):
         associer(profil)
-    route = secrets.token_hex(24)
     interprete = Path(sys.executable)
     if interprete.name.lower() == "pythonw.exe":
         interprete = interprete.with_name("python.exe")
-    env = dict(os.environ, STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=str(interprete),
+    env = dict(environnement(), STUDIO_SKILL=profil["skill"], STUDIO_PYTHON=str(interprete),
                STUDIO_SCRIPT=str(Path(__file__).resolve()), STUDIO_ROUTE=route,
                NODE_PATH=str(programmes / "node_modules"), PYTHONIOENCODING="utf-8")
+    if fixe:
+        env["STUDIO_SONDE"] = marqueur
     relais, port = _demarrer([node, str(Path(__file__).with_name("relais_pc.js").resolve())],
                              env, r"^READY ([0-9]+)$", 12, "le relais local", rattacher)
     pont = None
     try:
+        if fixe and port != PORT_RELAIS:
+            raise ErreurPC("Vérifiez la disponibilité du port du relais fixe.")
         local = "http://127.0.0.1:" + port
-        chemin = "/alexa/" + route
-        verifier_route(local + chemin)
+        verifier_route(local + chemin, marqueur)
         print("Le relais local rejette les demandes non signées.", flush=True)
-        pont, base = _demarrer([str(tunnel), "tunnel", "--no-autoupdate", "--protocol", "http2",
-                                 "--metrics", "127.0.0.1:0", "--url", local],
-                                None, r"(https://[a-z0-9-]+\.trycloudflare\.com)\b", 35, "Cloudflare", rattacher)
-        # L'annonce du nom précède l'enregistrement DNS. Éviter la mise en cache d'un refus initial.
-        for _ in range(8):
-            _verifier_arret()
-            time.sleep(1)
-        verifier_route(base + chemin)
+        cmd = [str(tunnel), "tunnel", "--no-autoupdate", "--protocol", "http2", "--metrics", "127.0.0.1:0"]
+        if fixe:
+            pont, _ = _demarrer([*cmd, "run"], dict(environnement(), TUNNEL_TOKEN=fixe["jeton"]),
+                                None, 0, "Cloudflare", rattacher)
+            verifier_route(base + chemin, marqueur, pont)
+        else:
+            pont, base = _demarrer([*cmd, "--url", local], environnement(),
+                                    r"(https://[a-z0-9-]+\.trycloudflare\.com)\b", 35, "Cloudflare", rattacher)
+            # L'annonce du nom précède l'enregistrement DNS. Éviter la mise en cache d'un refus initial.
+            for _ in range(8):
+                _verifier_arret()
+                time.sleep(1)
+            verifier_route(base + chemin)
         _verifier_arret()
         print("Tunnel vérifié. Association à la console de développement…", flush=True)
-        profil["temporaire"] = {"uri": base + chemin, "sslCertificateType": "Wildcard"}
-        enregistrer_profil(profil)
-        changer_service(profil, profil["temporaire"])
+        cible = {"uri": base + chemin, "sslCertificateType": "Wildcard"}
+        if profil.get("temporaire") != cible:
+            profil["temporaire"] = cible
+            enregistrer_profil(profil)
+        # Le manifeste est relu, sans écriture si le point est déjà en place.
+        changer_service(profil, cible)
         if supervision:
             limite = None
             supervision.connecte()
@@ -243,12 +302,15 @@ def session(profil, duree, rattacher, supervision=None):
             limite = time.monotonic() + duree * 60
             fin = time.strftime("%H h %M", time.localtime(time.time() + duree * 60))
             print(f"Studio Maison connecté jusqu’à {fin}. Dites « ouvre studio maison » dans Test.", flush=True)
-        _surveiller_tunnel(pont, relais, base + chemin, limite, supervision)
+        _surveiller_tunnel(pont, relais, base + chemin, limite, supervision, marqueur)
     finally:
         if pont:
             _terminer(pont)
         _terminer(relais)
-        restaurer(profil)
+        # La supervision restaure l'adresse fixe uniquement sur arrêt explicite,
+        # y compris si cet arrêt survient pendant une attente de reconnexion.
+        if not fixe or not supervision:
+            restaurer(profil)
 
 
 def main():
@@ -261,6 +323,7 @@ def main():
     mode.add_argument("--associer-lecteur", action="store_true", help="associer le lecteur Sendspin autonome")
     mode.add_argument("--minutes", type=int, help="mode Web à durée limitée, de 1 à 240 minutes")
     parser.add_argument("--sortie", help="sortie DirectSound pour --associer-lecteur")
+    parser.add_argument("--bureau", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.requete:
         print(json.dumps(traiter(json.loads(sys.stdin.buffer.read(32768)))))
@@ -288,7 +351,7 @@ def main():
             restaurer(charger_profil())
             print("Aucune session en cours.")
         elif options.connecter:
-            connecter(*options.connecter)
+            connecter(*options.connecter, bureau=options.bureau)
         else:
             from processus_pc import groupe_processus
             profil = charger_profil()
@@ -297,11 +360,11 @@ def main():
                     from sendspin_pc import SORTIE, associer_lecteur
                     associer_lecteur(profil, options.sortie or SORTIE, rattacher)
                     print("Lecteur Sendspin autonome associé.")
-                elif options.automatique or (profil.get("natif") and options.minutes is None):
+                elif options.automatique or ((profil.get("natif") or profil.get("pieces")) and options.minutes is None):
                     from surveillance_pc import Surveillance
                     Surveillance(profil, rattacher).executer(session)
-                elif profil.get("natif"):
-                    raise ErreurPC("Ce profil utilise le lecteur autonome. Lancez sans --minutes.")
+                elif profil.get("natif") or profil.get("pieces") or not profil.get("lecteur"):
+                    raise ErreurPC("Associez une sortie dans Studio Maison et lancez sans --minutes.")
                 else:
                     session(profil, options.minutes or 120, rattacher)
 

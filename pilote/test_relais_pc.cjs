@@ -102,7 +102,9 @@ function requete(port, options = {}) {
     }, res => {
       let texte = "";
       res.on("data", bloc => { texte += bloc; });
-      res.on("end", () => resolve([res.statusCode,texte]));
+      res.on("end", () => resolve(options.sonde
+        ? [res.statusCode, texte, res.headers["x-studio-sonde"]]
+        : [res.statusCode,texte]));
     });
     req.on("error",reject);
     req.end(corps);
@@ -148,4 +150,29 @@ test("Le démarrage du programme annonce uniquement le port local", {timeout:500
   assert.match(sortie.toString(),/^READY [1-9]\d{0,4}\r?\n$/);
   const port = Number(sortie.toString().split(" ")[1]);
   assert.deepEqual(await requete(port),[400,""]);
+});
+
+test("Une sonde fixe identifie ce relais uniquement sur le chemin associé et reste refusée", async t => {
+  const marqueur = "d".repeat(48);
+  const config = {...environnement,STUDIO_SONDE:marqueur};
+  const avant = new Map(Object.keys(config).map(k => [k,process.env[k]]));
+  t.after(() => {
+    for (const [k,v] of avant) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  Object.assign(process.env,config,{STUDIO_SONDE:"court"});
+  assert.throws(() => creerServeur());
+  process.env.STUDIO_SONDE = marqueur;
+  const serveur = creerServeur();
+  t.after(() => serveur.close());
+  serveur.listen(0,"127.0.0.1");
+  await once(serveur,"listening");
+  const {port} = serveur.address();
+  const probe = {sonde:true,corps:"{}"};
+  assert.deepEqual(await requete(port,probe), [400,"",marqueur]);
+  assert.deepEqual(await requete(port,{...probe,url:"/"}), [404,"",undefined]);
+  assert.deepEqual(await requete(port,{...probe,corps:"{"}), [400,"",undefined]);
+  assert.deepEqual(await requete(port,{sonde:true}), [400,"",undefined]);
 });

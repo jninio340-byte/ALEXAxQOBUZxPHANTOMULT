@@ -56,6 +56,19 @@ class TestSurveillance(unittest.TestCase):
         self.sortie = self.enterContext(patch.object(auto, "verifier_sortie"))
         self.garde = auto.Surveillance(self.profil, Mock())
 
+    def test_serveur_deja_installe_identifie_sans_demarrer_de_vm(self):
+        self.profil["serveur_externe"] = True
+        self.garde.verifier_audio()
+        self.vm.assert_not_called()
+        self.service.verifier_serveur.assert_called_with(self.profil["serveur"])
+        self.service.verifier_serveur.side_effect = auto.ErreurPC("Le serveur a changé.")
+        self.service.reset_mock()
+        for _ in range(2):
+            with self.assertRaises(auto.ErreurPC):
+                self.garde.verifier_audio()
+        self.vm.assert_not_called()
+        self.service.assert_not_called()
+
     def test_sans_minuterie_jusqu_a_arret_volontaire(self):
         (self.racine / "cloudflared.exe").touch()
         self.enterContext(patch.object(pc, "node_pc", return_value="node-fictif"))
@@ -127,6 +140,44 @@ class TestSurveillance(unittest.TestCase):
         self.assertEqual(pauses, [5, 10, 20, 40, 80, 160, 180, 180])
         self.demarrer.assert_not_called()
         session.assert_not_called()
+
+    def test_salon_reseau_sans_lecteur_windows(self):
+        self.profil.pop("natif")
+        self.profil["pieces"] = {"Salon": {"cle": "a" * 64, "lecteur": "enceinte-fictive",
+                                          "nom": "Enceinte fictive", "plafond": 5}}
+        session = Mock(side_effect=lambda *args: self.garde.arret.touch())
+        self.garde.executer(session)
+        session.assert_called_once()
+        self.vm.assert_called_once()
+        self.acces.assert_called_once()
+        self.service.verifier_serveur.assert_called_with("foyer-fictif")
+        self.demarrer.assert_not_called()
+        self.sortie.assert_not_called()
+        self.service.assert_not_called()
+
+    def test_configuration_mixte_conserve_le_controle_du_pc(self):
+        self.profil["pieces"] = {
+            "Salon": {"cle": "a" * 64, "lecteur": "enceinte-fictive", "nom": "Enceinte", "plafond": 5},
+            "Cuisine": {"cle": "pc", "nom": "Ce PC", "plafond": 4}}
+        self.garde.verifier_audio()
+        self.demarrer.assert_called_once()
+        self.sortie.assert_called_once()
+
+    def test_arret_explicite_pendant_la_reprise_du_tunnel_fixe(self):
+        self.profil.update(tunnel={"hote": "maison.example.org"}, temporaire={"uri": "https://maison.example.org"})
+        self.vm.side_effect = pc.ErreurPC("VM indisponible")
+        self.garde.attendre = lambda _: self.garde.arret.touch()
+        with patch.object(auto, "restaurer", side_effect=lambda p: p.pop("temporaire")) as retour:
+            self.garde.executer(Mock())
+        retour.assert_called_once_with(self.profil)
+        self.assertNotIn("temporaire", self.profil)
+
+    def test_coupure_windows_conserve_le_point_fixe(self):
+        self.profil.update(tunnel={"hote": "maison.example.org"}, temporaire={"uri": "https://maison.example.org"})
+        with patch.object(auto, "restaurer") as retour, self.assertRaises(SystemExit):
+            self.garde.executer(Mock(side_effect=SystemExit))
+        retour.assert_not_called()
+        self.assertIn("temporaire", self.profil)
 
     def test_mauvais_serveur_ne_recoit_aucune_commande(self):
         self.vm.return_value = "192.168.10.9"

@@ -8,7 +8,9 @@ import time
 
 from acces_pc import assurer_acces
 from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, dossier_pc, enregistrer_profil
-from console_pc import verifier_routage
+from console_pc import restaurer, verifier_routage
+from lambda_function import Refus
+from pieces_pc import resume_pieces
 from sendspin_pc import demarrer, verifier_sortie
 
 
@@ -33,6 +35,16 @@ def publier_etat(phase, essais, acces=True):
     tmp = dossier / "automatique.part"
     tmp.write_text(json.dumps(donnees), encoding="utf-8")
     tmp.replace(dossier / "automatique.json")
+
+
+def reseau_seul(profil):
+    if not profil.get("pieces"):
+        return False
+    try:
+        pieces = resume_pieces(profil)
+    except Refus as erreur:
+        raise ErreurPC(str(erreur)) from None
+    return bool(pieces) and all(piece["cle"] != "pc" for piece in pieces)
 
 
 class Surveillance:
@@ -61,7 +73,8 @@ class Surveillance:
 
     def verifier_audio(self):
         p = self.profil
-        ip = adresse_vm() if self.vm_a_verifier else p["adresse"]
+        ip = (adresse_vm() if self.vm_a_verifier and not p.get("serveur_externe")
+              else p["adresse"])
         service = MusicAssistant(ip, p["jeton"])
         try:
             service.verifier_serveur(p["serveur"])
@@ -87,6 +100,10 @@ class Surveillance:
             service.verifier_serveur(p["serveur"])
         if self.arret.exists():
             raise ErreurPC("Arrêt demandé.")
+        if reseau_seul(p):
+            # Les pièces peuvent être éteintes indépendamment. Le pilote
+            # vérifie la destination et le plafond à chaque commande.
+            return
         natif = p["natif"]
         if self.lecteur is None or self.lecteur.poll() is not None:
             self.lecteur = demarrer(ip, natif["sortie"], self.rattacher)
@@ -135,10 +152,26 @@ class Surveillance:
             self._confirmer_amazon()
 
     def executer(self, session):
-        pause = 5
-        if not self.profil.get("natif"):
+        if not self.profil.get("natif") and not reseau_seul(self.profil):
             self.etat("lecteur autonome à associer")
             raise ErreurPC("Associez le lecteur autonome avant le démarrage automatique.")
+        try:
+            self._boucle(session)
+        except KeyboardInterrupt:
+            self.arret.touch()
+            raise
+        finally:
+            # Arrêt explicite, même pendant une attente de reconnexion. Lors
+            # d'une coupure ou d'une fermeture Windows, garder l'URL fixe.
+            if self.arret.exists():
+                try:
+                    if self.profil.get("tunnel") and self.profil.get("temporaire"):
+                        restaurer(self.profil)
+                finally:
+                    self.etat("restauration à vérifier" if self.profil.get("temporaire") else "arrêté")
+
+    def _boucle(self, session):
+        pause = 5
         while not self.arret.exists():
             self.depuis = None
             self.etat("préparation du lecteur")
@@ -156,4 +189,3 @@ class Surveillance:
                 self.etat("reconnexion en attente")
                 self.attendre(pause)
                 pause = min(pause * 2, 180)
-        self.etat("arrêté" if not self.profil.get("temporaire") else "restauration à vérifier")
