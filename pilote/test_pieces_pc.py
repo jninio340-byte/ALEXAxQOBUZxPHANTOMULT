@@ -1,12 +1,14 @@
 """Lecteurs et serveurs fictifs. Aucun appel vers le foyer ni vers Qobuz."""
 import json
+import threading
 import unittest
 from unittest.mock import Mock, call, patch
 
-from connexion_pc import ErreurPC
+from connexion_pc import ErreurPC, MusicAssistant
+from controle_pc import resultats_qobuz
 from lambda_function import Refus
-from pieces_pc import (commande_piece, configurer_pieces, destination, inventaire,
-                       resume_pieces)
+from pieces_pc import (cle_nom, commande_piece, commande_pieces, configurer_pieces, destination,
+                       inventaire, nom_piece, resume_pieces)
 from test_controle_pc import ETAT, PC, QOBUZ, intention, morceau
 
 
@@ -94,7 +96,7 @@ class Pieces(unittest.TestCase):
 
     def test_refus_lecteur_ambigu_groupes_plafonds_et_choix_incoherents(self):
         api = Mock()
-        for pieces in (None, {}, [], [None], [choix(self.un, 5, "Cuisine")], [choix(self.un, 5, "Bain")],
+        for pieces in (None, {}, [None], [choix(self.un, 5, "")], [choix(self.un, 5, None)],
                        [choix(self.un), choix(self.deux)], [choix(self.un), choix(self.un, 4, "Cuisine")],
                        [choix("pc"), choix("pc", 4, "Cuisine")], [choix(UN["player_id"])],
                        [choix("pc", 6)], [choix(self.un, 16)], [choix(self.un, 0)],
@@ -125,6 +127,173 @@ class Pieces(unittest.TestCase):
                 self.assertTrue(fiche["raison"])
                 with self.assertRaises(Refus):
                     configurer_pieces(api, PROFIL, [choix(fiche["cle"])])
+
+    def test_creation_renommage_et_suppression_jusqua_la_derniere_piece(self):
+        self.assertEqual(resume_pieces(PROFIL), [])
+        self.assertEqual(resume_pieces(AVEC_PC)[0]["zone"], "Salon")
+        for zone in ("Cuisine", "Chambre 2", "Salle d'eau", "Séjour"):
+            profil = configurer_pieces(self.liste, AVEC_PC, [choix("pc", 3, zone)])
+            self.assertEqual(resume_pieces(profil), [dict(choix("pc", 3, zone), nom="Ce PC")])
+            api = Mock(side_effect=[ACTIF, None])
+            commande_pieces(api, profil, intention("VolumeSalon", "3"), [zone])
+            self.assertEqual(api.call_args_list[-1], call("players/cmd/volume_set", player_id=PC, volume_level=3))
+        vide = configurer_pieces(self.liste, profil, [])
+        self.assertEqual(resume_pieces(vide), [])
+        self.assertEqual(vide["natif"], NATIF)
+        api = Mock()
+        with self.assertRaises(Refus):
+            commande_piece(api, vide, intention("PauseSalon"))
+        with self.assertRaises(Refus):
+            commande_pieces(api, vide, intention("PauseSalon"), ["Séjour"])
+        api.assert_not_called()
+
+    def test_noms_et_doublons_apres_normalisation(self):
+        self.assertEqual(nom_piece("  Se\u0301jour   d’Alex  "), "Séjour d'Alex")
+        self.assertEqual(cle_nom("Salle-d’Eau"), cle_nom("salle D eau"))
+        self.assertEqual(cle_nom("Cœur"), cle_nom("COEUR"))
+        for nom in ("", " —", "123", "A"*49, "Pièce\n2", "<salon>", "Pièce & bureau", "'Bureau",
+                    "Bureau-", "Salle/d'eau", "🙂", "Аtelier", 42, [], None):
+            with self.subTest(nom=nom), self.assertRaises(Refus):
+                nom_piece(nom)
+        for zone in ("Séjour", "SEJOUR", "séjour  "):
+            with self.assertRaises(Refus):
+                configurer_pieces(self.liste, PROFIL, [choix(self.un, 2, zone), choix(self.deux, 4, "Sejour")])
+
+    def test_aucun_nombre_de_pieces_fixe_et_ordre_conserve(self):
+        service = Mock(return_value=[enceinte(str(i)) for i in range(120)])
+        fiches = inventaire(service, PROFIL)["enceintes"][1:]
+        choix_foyer = [choix(e["cle"], 5, f"Chambre {i}") for i, e in enumerate(fiches)]
+        profil = configurer_pieces(service, PROFIL, choix_foyer)
+        self.assertEqual([p["zone"] for p in resume_pieces(profil)], [p["zone"] for p in choix_foyer])
+        self.assertEqual(len(profil["pieces"]), 120)
+
+    def test_conserver_une_piece_eteinte_sans_la_modifier_ni_la_reaffecter(self):
+        ancien = self.profil["pieces"]["Salon"]
+        nouvelle = choix(self.deux, 7, "Terrasse")
+        for joueurs in ([DEUX], [dict(UN, available=False), DEUX]):
+            api = Mock(return_value=joueurs)
+            modifie = configurer_pieces(api, self.profil, [choix(self.un, 4), nouvelle])
+            self.assertEqual(modifie["pieces"]["Salon"], ancien)
+            for invalide in (choix(self.un, 6), choix(self.un, 4, "Autre")):
+                with self.assertRaises(Refus):
+                    configurer_pieces(api, self.profil, [invalide, nouvelle])
+            self.assertEqual(list(configurer_pieces(api, self.profil, [nouvelle])["pieces"]), ["Terrasse"])
+        doublon = dict(DEUX, device_info=UN["device_info"])
+        api = Mock(return_value=[doublon])
+        cle = inventaire(api, PROFIL)["enceintes"][1]["cle"]
+        with self.assertRaisesRegex(Refus, "même enceinte"):
+            configurer_pieces(api, self.profil, [choix(self.un, 4), choix(cle, 5, "Autre")])
+
+    def test_sortie_pc_apparait_encore_dans_ma_apres_arret_du_relais(self):
+        profil = configurer_pieces(self.liste, AVEC_PC, [choix("pc", 4)])
+        self.sortie.side_effect = ErreurPC("Le lecteur vient de s’arrêter.")
+        api = Mock(return_value=[ACTIF, DEUX])
+        nouveau = configurer_pieces(api, profil, [choix("pc", 4), choix(self.deux, 5, "Terrasse")])
+        self.assertEqual(nouveau["pieces"]["Salon"], profil["pieces"]["Salon"])
+        with self.assertRaises(Refus):
+            configurer_pieces(api, profil, [choix("pc", 5), choix(self.deux, 5, "Terrasse")])
+
+    def test_diffusion_parallele_recherche_et_selection_uniques_sorties_verifiees(self):
+        source = {"tracks": [morceau()]}
+        cle, _ = next(resultats_qobuz(Mock(return_value=source), QOBUZ, "track", "Chanson"))
+        profil = configurer_pieces(self.liste, AVEC_PC,
+                                   [choix(self.un, 5, "Salle"), choix(self.deux, 5, "Chambre"),
+                                    choix("pc", 4, "Bureau")])
+        # Une écriture séquentielle bloque sur la barrière et fait échouer le test.
+        barriere = threading.Barrier(3, timeout=3)
+        joueurs = {p["player_id"]: p for p in (UN, DEUX, ACTIF)}
+
+        def repondre(action, **args):
+            if action == "players/get":
+                return joueurs[args["player_id"]]
+            if action == "music/search":
+                return source
+            self.assertEqual(action, "player_queues/play_media")
+            barriere.wait()
+
+        api = Mock(side_effect=repondre)
+        zones = ["Chambre", "Salle", "Bureau"]
+        msg = commande_pieces(api, profil, intention("TitreSalon", "Chanson"), zones, selection=cle)
+        self.assertIn("3 pièces", msg)
+        avant = [lire(DEUX), lire(UN), lire(ACTIF)]
+        recherche = call("music/search", search_query="Chanson", media_types=["track"], providers=[QOBUZ], limit=8)
+        self.assertEqual(api.call_args_list[:7], avant + [recherche] + avant)
+        self.assertCountEqual([c.kwargs["queue_id"] for c in api.call_args_list[7:]], list(joueurs))
+        for ordre in api.call_args_list[7:]:
+            self.assertEqual(ordre.kwargs["option"], "replace")
+            self.assertEqual(ordre.kwargs["media"], morceau()["uri"])
+        self.assertEqual(self.sortie.call_args_list, [call(NATIF), call(NATIF)])
+
+    def test_refus_multi_avant_toute_ecriture_si_une_piece_n_est_plus_fiable(self):
+        zones = ["Cuisine", "Salon"]
+        cmd = intention("TitreSalon", "Chanson")
+        for delta in (dict(volume_level=5), dict(volume_level=None), dict(available=False),
+                      dict(active_group="groupe"), dict(device_info=DEUX["device_info"])):
+            api = Mock(side_effect=[DEUX, UN, {"tracks":[morceau()]}, DEUX, dict(UN, **delta)])
+            with self.assertRaisesRegex(Refus, "Salon"):
+                commande_pieces(api, self.profil, cmd, zones)
+            self.assertEqual(api.call_count, 5)
+        for selection in ("Salon", [], ["Salon", "Salon"], ["Salon", "Inconnue"], [None], {}):
+            api = Mock()
+            with self.assertRaises(Refus):
+                commande_pieces(api, self.profil, cmd, selection)
+            api.assert_not_called()
+        for nom in ("MonterSalon", "BaisserCuisine", "VolumeSalon", "TransfererSalon", "Erreur"):
+            with self.assertRaises(Refus):
+                commande_pieces(api, self.profil, intention(nom), zones)
+            api.assert_not_called()
+
+    def test_requetes_ma_independantes_sur_la_meme_echeance(self):
+        barriere = threading.Barrier(2, timeout=3)
+        trafic = []
+
+        class Connexion:
+            def __init__(self, hote, port, timeout):
+                self.delai = timeout
+                self.fermee = False
+                trafic.append(self)
+
+            def request(self, methode, chemin, corps, entetes):
+                self.appel = json.loads(corps)
+
+            def getresponse(self):
+                if self.appel["command"] == "players/get":
+                    joueur = UN if self.appel["args"]["player_id"] == UN["player_id"] else DEUX
+                    corps = json.dumps(joueur).encode()
+                else:
+                    barriere.wait()
+                    corps = b""
+                retour = Mock(status=200)
+                retour.read.return_value = corps
+                return retour
+
+            def close(self):
+                self.fermee = True
+
+        with patch("connexion_pc.HTTPConnection", Connexion), patch("connexion_pc.time.monotonic",
+                side_effect=[100, 101, 102, 103, 104]):
+            service = MusicAssistant("192.168.10.8", "jeton-fictif", delai=10)
+            commande_pieces(service, self.profil, intention("PauseSalon"), ["Salon", "Cuisine"])
+        self.assertEqual(len(trafic), 4)
+        self.assertCountEqual([c.delai for c in trafic], [9, 8, 7, 6])
+        self.assertTrue(all(c.fermee for c in trafic))
+        self.assertEqual(len({c.appel["message_id"] for c in trafic}), 4)
+        self.assertCountEqual([c.appel["args"]["queue_id"] for c in trafic[2:]],
+                              [UN["player_id"], DEUX["player_id"]])
+
+    def test_rapport_partiel_sans_double_envoi_et_arret_des_sorties_saines(self):
+        zones = ["Salon", "Cuisine"]
+        api = Mock(side_effect=[UN, DEUX, {"tracks":[morceau()]}, UN, DEUX, None, ErreurPC("Interruption")])
+        with self.assertRaisesRegex(Refus, "1 sur 2"):
+            commande_pieces(api, self.profil, intention("TitreSalon", "Chanson"), zones)
+        self.assertEqual(api.call_count, 7)
+        for action, ordre in (("Pause", "pause"), ("Arreter", "stop")):
+            for panne in (ErreurPC("Indisponible"), dict(UN, active_group="groupe")):
+                api = Mock(side_effect=[panne, dict(DEUX, volume_level=None), None])
+                with self.assertRaisesRegex(Refus, "1 sur 2.*Salon"):
+                    commande_pieces(api, self.profil, intention(action+"Salon"), zones)
+                self.assertEqual(api.call_args_list, [lire(UN), lire(DEUX),
+                                  call("player_queues/"+ordre, queue_id=DEUX["player_id"])])
 
     def test_protocole_lie_et_changement_du_controle_volume(self):
         protocole = dict(available=True, output_protocol_id="sortie-test", protocol_domain="airplay")

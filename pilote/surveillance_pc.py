@@ -152,6 +152,9 @@ class Surveillance:
             self._confirmer_amazon()
 
     def executer(self, session):
+        if "pieces" in self.profil and not self.profil["pieces"]:
+            self.etat("lecteur autonome à associer")
+            raise ErreurPC("Affectez au moins un lecteur dans Pièces.")
         if not self.profil.get("natif") and not reseau_seul(self.profil):
             self.etat("lecteur autonome à associer")
             raise ErreurPC("Associez le lecteur autonome avant le démarrage automatique.")

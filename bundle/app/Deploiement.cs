@@ -23,6 +23,7 @@ namespace StudioMaison
         static readonly string[] Requis = {
             "pilote/bureau.py", "pilote/assistant_alexa.py", "pilote/alexa_pc.py",
             "pilote/pieces_pc.py", "pilote/tunnel_pc.py",
+            "pilote/zones_ha.py", "pilote/modele_pieces.py", "pilote/groupes_pc.py",
             "pilote/relais_pc.js", "pilote/fr-FR.json", "pilote/acces_pc.py", "pilote/connexion_pc.py",
             "pilote/console_pc.py", "pilote/controle_pc.py", "pilote/processus_pc.py", "pilote/sendspin_pc.py",
             "pilote/surveillance_pc.py", "pilote/lambda_function.py", "windows/Preparer-Foyer.ps1",

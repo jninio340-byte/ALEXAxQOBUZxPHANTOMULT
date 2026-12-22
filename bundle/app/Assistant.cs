@@ -34,6 +34,7 @@ namespace StudioMaison
         private void Etape(int index){
             if(index<0||index>=etapes.Length)return;
             etape=index;Aller(2);
+            if(vue!=2)return;
             if(index==1 && machine.Count==0)VerifierMachine();
             if(index==4 && sorties.Count==0)DetecterSorties();
         }
@@ -71,7 +72,7 @@ namespace StudioMaison
                     p.Children.Add(Filet());
                     p.Children.Add(Presentation("mic","Connecter vos comptes","Vous validerez Qobuz et Amazon dans le navigateur, sans communiquer vos mots de passe à Studio Maison."));
                     p.Children.Add(Filet());
-                    p.Children.Add(Presentation("speaker","Choisir les lecteurs","Écoutez sur ce PC ou affectez les enceintes de Music Assistant au salon et à la cuisine."));
+                    p.Children.Add(Presentation("speaker","Choisir les lecteurs","Écoutez sur ce PC ou associez les enceintes de Music Assistant aux pièces de votre choix."));
                     if(etat.Oui("profil")) {p.Children.Add(Trou(0,18));p.Children.Add(Aide("Ce PC possède déjà un foyer associé. Vous pouvez vérifier chaque étape sans recommencer l’installation."));}
                     break;
                 case 1:
@@ -97,9 +98,9 @@ namespace StudioMaison
                 case 5:
                     h="Démarrage et vérification";
                     introduction="Activez le démarrage Windows et lancez le relais. Le test silencieux démarrera dès la confirmation d’Amazon.";
-                    p.Children.Add(Commandes(Lien("Pièces et plafonds",()=>Aller(5),"speaker"),Lien(etat.Oui("fixe")?"Tunnel Alexa fixe":"Configurer une adresse fixe",()=>Aller(6),"cloud")));
+                    p.Children.Add(Commandes(Lien("Pièces et plafonds",()=>Aller(5),"speaker"),Lien("Commandes Alexa",()=>Aller(7),"mic"),Lien(etat.Oui("fixe")?"Tunnel Alexa fixe":"Configurer une adresse fixe",()=>Aller(6),"cloud")));
                     p.Children.Add(Filet());p.Children.Add(Demarrage());p.Children.Add(Filet());p.Children.Add(PiloterRelais());
-                    p.Children.Add(Filet());p.Children.Add(T("Une fois connecté, ouvrez Test dans Studio Maison et dites « ouvre studio maison », puis « joue au salon le titre Get Lucky de Daft Punk ».",14,Gris));
+                    p.Children.Add(Filet());p.Children.Add(T("Pour utiliser vos noms de pièces, synchronisez-les dans Commandes Alexa avant de lancer le relais. Dans Test, dites « ouvre studio maison », puis une des phrases proposées.",14,Gris));
                     p.Children.Add(Trou(0,9));p.Children.Add(Commandes(Bouton("Ouvrir la console Alexa",ConsoleAlexa,false,"open")));
                     break;
             }

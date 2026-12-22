@@ -1,10 +1,13 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-**Pour installer Studio Maison 1.1 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
+**Pour installer Studio Maison 1.2 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
 
 | Objectif | Parcours |
 | --- | --- |
-| Écouter Qobuz depuis l’EXE ou la console Amazon | Dans [**Pièces**](BUREAU.md#enceintes-du-foyer), affectez le salon et éventuellement la cuisine. Choisissez des lecteurs réseau compatibles déjà découverts par Music Assistant ou une seule sortie du PC associée à Sendspin. Le [relais Windows](ALEXA-PC.md) ne requiert aucun déploiement AWS. |
+| Installer les enceintes | Dans [**Pièces**](BUREAU.md#enceintes-du-foyer), ajoutez, renommez ou retirez les pièces de votre choix. La liste de lecteurs de Music Assistant se rafraîchit toutes les 15 secondes sur cette page. Choisissez un lecteur distinct par pièce. Le PC peut servir dans une pièce grâce à Sendspin. |
+| Reprendre les noms existants | [Importez les pièces de Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant), vérifiez les noms proposés et attribuez les lecteurs avant d’enregistrer. L’import ne modifie aucune enceinte. |
+| Piloter Qobuz depuis la console Amazon | Dans [**Commandes Alexa**](BUREAU.md#commandes-alexa), sélectionnez les pièces et synchronisez la skill de développement avec le relais arrêté. Relancez le [relais Windows](ALEXA-PC.md) et testez chaque pièce. Aucun déploiement AWS n’est nécessaire. |
+| Écouter dans plusieurs pièces | Dans [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces), sélectionnez les pièces. Choisissez les lectures indépendantes ou une file commune pour un groupe permanent de Music Assistant dont les membres correspondent exactement à votre sélection. Chaque lecteur conserve son propre plafond. |
 | Finir l’installation | Vérifiez les [plafonds de volume par pièce](BUREAU.md#réglages-disponibles), choisissez le [tunnel rapide ou nommé](BUREAU.md#tunnel-alexa), puis effectuez les [vérifications finales](BUREAU.md#vérifications-finales). Le bilan est silencieux. Écoutez un morceau dans chaque pièce. |
 | Tester la logique sans matériel | Le [simulateur](#essai-sans-matériel) traite des commandes fictives, y compris les transferts. |
 | Développer depuis les sources | Le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur et permet un essai dans le navigateur. Vous pouvez ensuite [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). |
@@ -17,7 +20,7 @@ Les commandes de la console Amazon ont été essayées sur les haut-parleurs du 
 | Salon | Paire stéréo de Phantom Ultimate 108 dB | `media_player.salon_ma` |
 | Cuisine | Phantom Ultimate 98 dB seule | `media_player.cuisine_ma` |
 
-Un seul Echo Dot suffit pour désigner les deux zones s’il entend la commande. Le programme ignore la pièce du microphone. Pour d’autres noms, modifier les phrases du modèle et les libellés de réponse dans le code. Garder les identifiants internes des intentions et des variables, puis reconstruire le modèle. Les noms d’entités ci-dessus sont fictifs.
+Dans le pilote Lambda à deux zones, la commande désigne la pièce indépendamment de l’emplacement du microphone. Pour utiliser d’autres noms avec ce pilote, modifiez les phrases et les réponses dans le code en conservant les identifiants internes des intentions et des variables, puis reconstruisez le modèle. Les noms d’entités ci-dessus sont fictifs. Dans l’EXE Windows, changez les noms dans **Pièces** et resynchronisez Alexa sans modifier le code.
 
 ## Assistant de configuration des foyers
 

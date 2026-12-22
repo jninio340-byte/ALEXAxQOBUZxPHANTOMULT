@@ -1,4 +1,4 @@
-﻿STUDIO MAISON 1.1   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.2   /   Windows 10 ou 11 x64
 
 Installation avec StudioMaison.exe
 
@@ -12,14 +12,31 @@ une seule source Qobuz disponible et validez l’accès Amazon du foyer.
 Dans Audio, associez le serveur. Le lecteur Web est facultatif.
 
 - Pour écouter sur le PC, associez sa sortie Windows au lecteur autonome.
-- Pour écouter sur des enceintes réseau, vérifiez leur présence dans Music
-  Assistant et choisissez les destinations dans Pièces. Le salon est requis,
-  la cuisine facultative. Le plafond de chaque pièce est réglé à 5 % au départ.
+- Dans Pièces, ajoutez, renommez ou retirez les pièces de votre choix.
+  La liste des lecteurs de Music Assistant se rafraîchit toutes les
+  15 secondes sur cette page. Vous pouvez aussi importer les noms de
+  pièces de Home Assistant, sans jeton en copiant le résultat du modèle.
+  Vérifiez les noms et choisissez un lecteur distinct par pièce. Le PC
+  peut servir dans une seule pièce. Enregistrez les pièces.
+- Réglez les plafonds en commençant à faible volume. Le plafond initial est
+  de 5 % et se règle de 1 à 5 % sur le PC et de 1 à 15 % sur le réseau.
+- Relais arrêté, ouvrez Commandes Alexa et cochez de 1 à 20 pièces.
+  Cliquez sur « Synchroniser la sélection » puis confirmez l’envoi à
+  Amazon des phrases contenant ces noms. Attendez la compilation.
+  Répétez cette étape après un changement de noms. Les autres pièces
+  restent disponibles dans le lecteur de l’application.
 - Dans Tunnel Alexa, gardez le tunnel rapide ou configurez un tunnel nommé
   avec le domaine et le jeton du foyer. Gardez ce jeton privé.
 - Activez le démarrage automatique à l’ouverture de session et démarrez
   le relais. Vérifiez le bilan dans Diagnostic, puis écoutez un titre à très
   faible volume dans chaque pièce. Le bilan ne joue aucune musique.
+
+Depuis Lecteur Qobuz, choisissez « Plusieurs pièces » pour écouter le même
+morceau sur plusieurs sorties. Les lectures indépendantes peuvent être
+décalées ou limitées par le service musical. L’option « File commune
+Music Assistant » exige un groupe permanent composé exactement de ces
+lecteurs, sans membres dynamiques. Réglez les volumes individuellement.
+Alexa commande une pièce à la fois.
 
 Gardez le PC allumé et connecté. Utilisez une seule installation active par
 skill Alexa. Ne copiez ni les accès du foyer ni sa machine virtuelle.

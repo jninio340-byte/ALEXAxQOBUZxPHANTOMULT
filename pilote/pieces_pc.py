@@ -7,10 +7,11 @@ ordre à la place du profil local.
 import hashlib
 import json
 import re
+import unicodedata
 
 from connexion_pc import ErreurPC
-from controle_pc import commande_lecteur, uri_qobuz, verifier_destination, verifier_routage
-from lambda_function import NAMES, Refus, ZONES
+from controle_pc import Cible, commande_lecteurs, uri_qobuz, verifier_destination, verifier_routage
+from lambda_function import NAMES, Refus, VOLUME
 from sendspin_pc import verifier_sortie
 
 
@@ -18,6 +19,28 @@ _RESEAU = {"airplay": "AirPlay", "chromecast": "Google Cast", "dlna": "DLNA",
            "sonos": "Sonos", "sonos_s1": "Sonos S1"}
 _IDENTIFIANTS = ("mac_address", "uuid", "cast_uuid", "airplay_id", "serial_number")
 _LIEU = {"Salon": "au salon", "Cuisine": "dans la cuisine"}
+_PONCTUATION = str.maketrans("’‘ʼ‐‑–—", "'''----")
+
+
+def nom_piece(valeur):
+    """Conserver un nom lisible, sans caractères de contrôle ni balises vocales."""
+    if not isinstance(valeur, str) or not valeur.isprintable():
+        raise Refus("Indiquez un nom de pièce.")
+    texte = " ".join(unicodedata.normalize("NFC", valeur).translate(_PONCTUATION).split())
+    if (not 1 <= len(texte) <= 48 or not re.fullmatch(r"[^\W_]+(?:[ '-][^\W_]+)*", texte)
+            or not any(c.isalpha() for c in texte)
+            or any(c not in "0123456789 '-" and not unicodedata.name(c, "").startswith("LATIN ")
+                   for c in texte)):
+        raise Refus("Nommez chaque pièce en 1 à 48 caractères avec des lettres latines, "
+                    "des chiffres, des espaces, des apostrophes ou des tirets.")
+    return texte
+
+
+def cle_nom(valeur):
+    """Détecter aussi les doublons qui diffèrent seulement par l’orthographe."""
+    texte = nom_piece(valeur).casefold().replace("œ", "oe").replace("æ", "ae")
+    texte = unicodedata.normalize("NFD", texte.replace("-", " ").replace("'", " "))
+    return "".join(c for c in texte if not unicodedata.combining(c))
 
 
 def _valide(texte):
@@ -136,45 +159,57 @@ def _catalogue(service, profil):
 
 
 def _valider(choix):
-    if not isinstance(choix, list) or not 1 <= len(choix) <= len(ZONES):
-        raise Refus("Associez le salon et, si nécessaire, la cuisine.")
+    if not isinstance(choix, list):
+        raise Refus("Vérifiez les pièces du foyer.")
     pieces = {}
+    noms = set()
+    cles = set()
     for entree in choix:
         if not isinstance(entree, dict):
             raise Refus("Vérifiez les pièces du foyer.")
-        zone, cle, plafond = entree.get("zone"), entree.get("cle"), entree.get("plafond", 5)
-        if not isinstance(zone, str) or zone not in ZONES or zone in pieces:
-            raise Refus("Choisissez chaque pièce une seule fois.")
+        zone = nom_piece(entree.get("zone"))
+        cle, plafond = entree.get("cle"), entree.get("plafond", 5)
+        nom = cle_nom(zone)
+        if nom in noms:
+            raise Refus("Choisissez un nom différent pour chaque pièce.")
         if not isinstance(cle, str) or not re.fullmatch("pc|[0-9a-f]{64}", cle):
             raise Refus("Sélectionnez une enceinte détectée dans ce foyer.")
-        if any(cle == p["cle"] for p in pieces.values()):
-            raise Refus("Choisissez des lecteurs différents pour les deux pièces.")
+        if cle in cles:
+            raise Refus("Choisissez des lecteurs différents pour chaque pièce.")
         maximum = 5 if cle == "pc" else 15
         if type(plafond) is not int or not 1 <= plafond <= maximum:
             raise Refus(f"Choisissez un plafond de 1 à {maximum} pour cent.")
         pieces[zone] = dict(cle=cle, plafond=plafond)
-    if "Salon" not in pieces:
-        raise Refus("Associez au moins le salon.")
+        noms.add(nom)
+        cles.add(cle)
     return pieces
 
 
 def _affectations(profil):
     if "pieces" not in profil:
-        return {"Salon": dict(cle="pc", nom="Ce PC", plafond=5)}
+        if profil.get("natif") or profil.get("lecteur"):
+            return {"Salon": dict(cle="pc", nom="Ce PC", plafond=5)}
+        return {}
     pieces = profil["pieces"]
     if not isinstance(pieces, dict) or not all(isinstance(p, dict) and "plafond" in p for p in pieces.values()):
         raise Refus("Vérifiez les pièces du foyer.")
-    _valider([dict(p, zone=z) for z, p in pieces.items()])
+    if _valider([dict(p, zone=z) for z, p in pieces.items()]).keys() != pieces.keys():
+        raise Refus("Vérifiez les noms enregistrés dans Pièces.")
+    lecteurs = set()
     for piece in pieces.values():
         if not _valide(piece.get("nom")) or (piece["cle"] != "pc" and not _valide(piece.get("lecteur"))):
             raise Refus("Vérifiez les associations des pièces.")
+        lecteur = _pc(profil)["lecteur"] if piece["cle"] == "pc" else piece["lecteur"]
+        if lecteur in lecteurs:
+            raise Refus("Un même lecteur est affecté à plusieurs pièces.")
+        lecteurs.add(lecteur)
     return pieces
 
 
 def resume_pieces(profil):
     pieces = _affectations(profil)
-    return [dict(zone=zone, cle=pieces[zone]["cle"], nom=pieces[zone]["nom"],
-                 plafond=pieces[zone]["plafond"]) for zone in ZONES if zone in pieces]
+    return [dict(zone=zone, cle=piece["cle"], nom=piece["nom"], plafond=piece["plafond"])
+            for zone, piece in pieces.items()]
 
 
 def inventaire(service, profil):
@@ -185,30 +220,49 @@ def inventaire(service, profil):
 def configurer_pieces(service, profil, pieces):
     """Recalculer les clés sur le serveur associé. Aucune valeur technique ne vient de l’UI."""
     resultat = _valider(pieces)
+    if not resultat:
+        # La suppression de la dernière pièce ne doit pas réactiver le salon historique.
+        return dict(profil, pieces={})
+    precedentes = _affectations(profil)
     fiches, appareils = _catalogue(service, profil)
+    index = {}
+    for fiche in fiches:
+        cle = fiche["cle"]
+        index[cle] = fiche if cle not in index else None
     identites = set()
-    for piece in resultat.values():
+    for zone, piece in resultat.items():
         cle = piece["cle"]
-        choix = [f for f in fiches if f["cle"] == cle]
-        if len(choix) != 1 or not choix[0]["disponible"]:
-            raise Refus("Un lecteur a changé ou n’est plus disponible. Relancez la détection.")
-        piece["nom"] = choix[0]["nom"]
+        choix = index.get(cle)
+        avant = precedentes.get(zone)
+        if not choix or not choix["disponible"]:
+            # Une enceinte éteinte ne doit pas bloquer l’édition des autres pièces.
+            # Geler son affectation, y compris le plafond. La revérifier à chaque ordre.
+            if (not avant or avant["cle"] != cle or avant["plafond"] != piece["plafond"]
+                    or (cle in index and not choix)):
+                raise Refus("Un lecteur a changé ou n’est plus disponible. Relancez la détection.")
+            piece.update(avant)
+        else:
+            piece["nom"] = choix["nom"]
         if cle == "pc":
             piece["lecteur"] = _pc(profil)["lecteur"]
-        else:
-            joueur = appareils[cle]
-            piece["lecteur"] = joueur["player_id"]
-            ids = set(_identite(joueur).values())
-            if not ids.isdisjoint(identites):
-                raise Refus("Ces deux noms désignent la même enceinte. Choisissez deux appareils distincts.")
-            identites.update(ids)
+            continue
+        if cle in appareils:
+            piece["lecteur"] = appareils[cle]["player_id"]
+            # Conserver les liens entre protocoles même quand l’un d’eux disparaît.
+            piece["empreintes"] = sorted(hashlib.sha256((profil["serveur"] + "\n" + valeur).encode()).hexdigest()
+                                         for valeur in set(_identite(appareils[cle]).values()))
+        ids = piece.get("empreintes", [])
+        if not identites.isdisjoint(ids):
+            raise Refus("Ces deux noms désignent la même enceinte. Choisissez deux appareils distincts.")
+        identites.update(ids)
     if len({piece["lecteur"] for piece in resultat.values()}) != len(resultat):
-        raise Refus("Un lecteur ne peut pas desservir les deux pièces.")
+        raise Refus("Un lecteur ne peut pas desservir plusieurs pièces.")
     return dict(profil, pieces=resultat)
 
 
-def _cible(profil, zone):
-    piece = _affectations(profil).get(zone)
+def _cible(profil, zone, affectations=None):
+    pieces = _affectations(profil) if affectations is None else affectations
+    piece = pieces.get(zone)
     if not piece:
         raise Refus("Cette pièce n’est pas associée dans Studio Maison.")
     if piece["cle"] == "pc":
@@ -220,7 +274,16 @@ def _cible(profil, zone):
 
 def destination(service, profil, zone):
     piece, lecteur = _cible(profil, zone)
+    return _destination(service, profil, piece, lecteur)
+
+
+def _destination(service, profil, piece, lecteur):
     joueur = service("players/get", player_id=lecteur)
+    return verifier_joueur(profil, piece, lecteur, joueur)
+
+
+def verifier_joueur(profil, piece, lecteur, joueur):
+    """Vérifier l’identité d’un état reçu par lecture individuelle ou inventaire."""
     if piece["cle"] == "pc":
         if "pieces" not in profil and not profil.get("natif"):
             verifier_destination(joueur, lecteur)
@@ -289,18 +352,36 @@ def _verifier_file(service, lecteur, source, action):
 
 
 def commande_piece(service, profil, intention, selection=None):
+    """Compatibilité des intentions historiques, sans interpréter une zone fournie en slot."""
     nom = intention.get("name") if isinstance(intention, dict) else None
     if not isinstance(nom, str) or nom not in NAMES:
         raise Refus("Commande musicale inconnue.")
-    action, zone = NAMES[nom]
+    return commande_pieces(service, profil, intention, [NAMES[nom][1]], selection)
+
+
+def commande_pieces(service, profil, intention, zones, selection=None):
+    """Le pont local ou le modèle ASK contrôlé désigne des pièces, jamais des lecteurs."""
+    nom = intention.get("name") if isinstance(intention, dict) else None
+    if not isinstance(nom, str) or nom not in NAMES:
+        raise Refus("Commande musicale inconnue.")
+    action = NAMES[nom][0]
     if action == "Transferer":
         raise Refus("Les transferts entre pièces sont désactivés dans Studio Maison.")
-    piece, lecteur = _cible(profil, zone)
+    if (not isinstance(zones, list) or not zones or not all(isinstance(z, str) for z in zones)
+            or len(set(zones)) != len(zones)):
+        raise Refus("Sélectionnez une ou plusieurs pièces distinctes du foyer.")
+    if len(zones) > 1 and action in VOLUME:
+        raise Refus("Réglez le volume d’une seule pièce à la fois.")
+    affectations = _affectations(profil)
+    cibles = []
+    for zone in zones:
+        piece, lecteur = _cible(profil, zone, affectations)
 
-    def lire():
-        if piece["cle"] != "pc" and action in ("Reprendre", "Suivant", "Precedent"):
-            _verifier_file(service, lecteur, profil["qobuz"], action)
-        return destination(service, profil, zone)
+        def lire(piece=piece, lecteur=lecteur):
+            if piece["cle"] != "pc" and action in ("Reprendre", "Suivant", "Precedent"):
+                _verifier_file(service, lecteur, profil["qobuz"], action)
+            return _destination(service, profil, piece, lecteur)
 
-    return commande_lecteur(service, lecteur, profil["qobuz"], intention, piece["plafond"],
-                            lire=lire, lieu=_LIEU[zone], selection=selection)
+        lieu = _LIEU.get(zone, f"dans la pièce {zone}")
+        cibles.append(Cible(zone, lecteur, piece["plafond"], lire, lieu))
+    return commande_lecteurs(service, profil["qobuz"], intention, cibles, selection)

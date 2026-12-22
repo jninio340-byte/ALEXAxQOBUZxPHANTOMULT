@@ -1,15 +1,19 @@
 """Assistant ASK de Studio Maison. Une demande et une réponse JSON par exécution."""
+import hashlib
 import json
 from pathlib import Path
 import re
 import sys
+from tempfile import NamedTemporaryFile
 import time
 
-from connexion_pc import ErreurPC
+from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil
 from console_pc import PROFIL_ASK, ask, manifeste
+from lambda_function import Refus
+from modele_pieces import MODELE, generer
+from pieces_pc import resume_pieces
 
 
-MODELE = Path(__file__).resolve().with_name("fr-FR.json")
 SKILL = re.compile(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
 CREATION = ("Dans la console, créez Studio Maison en French (FR), Music & Audio, Custom, "
             "Provision your own, Start from Scratch. Revenez ici et cliquez sur Configurer.")
@@ -59,10 +63,14 @@ def retrouver():
 def _normaliser(modele):
     """Amazon peut réordonner les intentions ou omettre les listes vides."""
     langue = modele["languageModel"]
-    if modele.get("dialog") or modele.get("prompts") or langue.get("types") or langue.get("modelConfiguration"):
+    if (set(modele) - {"languageModel", "dialog", "prompts"}
+            or set(langue) - {"invocationName", "intents", "types", "modelConfiguration"}
+            or modele.get("dialog") or modele.get("prompts") or langue.get("types") or langue.get("modelConfiguration")):
         return None
     noms = {}
     for intention in langue["intents"]:
+        if set(intention) - {"name", "samples", "slots"}:
+            return None
         nom = intention["name"]
         if nom in noms:
             raise ValueError("Intention en double.")
@@ -102,13 +110,13 @@ def _service_initial(skill):
     return bool(re.fullmatch(r"arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:ReflectorTemplateSkill", uri))
 
 
-def _essai_modele(skill):
+def _essai_modele(skill, essai):
     # En l'absence de statut de compilation récent, vérifier un exemple sans
     # exécuter le service de la skill. Les réponses d’Amazon ne sont pas archivées.
-    essai = ask(skill, "profile-nlu", "--locale", "fr-FR", "--utterance",
-                "continue la lecture dans la cuisine", "--full-response")
-    choix = (essai.get("body") or {}).get("selectedIntent") or {}
-    return choix.get("name") == "ReprendreCuisine"
+    phrase, attendu = essai
+    resultat = ask(skill, "profile-nlu", "--locale", "fr-FR", "--utterance", phrase, "--full-response")
+    choix = (resultat.get("body") or {}).get("selectedIntent") or {}
+    return choix.get("name") == attendu
 
 
 def configurer(skill):
@@ -126,15 +134,24 @@ def configurer(skill):
         # Le CLI attend l’enveloppe complète. If-Match protège une modification concurrente.
         ask(skill, "set-interaction-model", "--locale", "fr-FR", "--interaction-model",
             "file:" + str(MODELE), "--if-match", etag, "--full-response")
+    return _confirmer_compilation(skill, local, ("continue la lecture dans la cuisine", "ReprendreCuisine"))
+
+
+def _statut_compilation(skill):
+    etat = ask(skill, "get-skill-status", "--resource", "interactionModel", "--full-response").get("body") or {}
+    version = etat.get("interactionModel", {}).get("fr-FR", {})
+    return version.get("lastUpdateRequest", {}).get("status") or ""
+
+
+def _confirmer_compilation(skill, local, essai, statut=None):
     limite = time.monotonic() + 90
     while True:
-        etat = ask(skill, "get-skill-status", "--resource", "interactionModel", "--full-response").get("body") or {}
-        version = etat.get("interactionModel", {}).get("fr-FR", {})
-        statut = version.get("lastUpdateRequest", {}).get("status")
+        if statut is None:
+            statut = _statut_compilation(skill)
         if statut == "FAILED":
             return reponse("Amazon signale un échec de compilation. Consultez Build History.",
                            ok=False, skill=skill)
-        if (statut == "SUCCEEDED" or (not statut and _essai_modele(skill))) and _modele_distant(skill)[0] == local:
+        if (statut == "SUCCEEDED" or (not statut and _essai_modele(skill, essai))) and _modele_distant(skill)[0] == local:
             if not _service_initial(skill):
                 return reponse("La destination a changé. Activation annulée.", ok=False, skill=skill)
             ask(skill, "set-skill-enablement", "--full-response")
@@ -146,6 +163,98 @@ def configurer(skill):
             return reponse("Compilation non confirmée. Attendez la fin dans Build History, "
                            "puis cliquez à nouveau sur Configurer.", ok=False, skill=skill)
         time.sleep(4)
+        statut = None
+
+
+def _empreinte(modele):
+    contenu = json.dumps(modele, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(contenu.encode()).hexdigest()
+
+
+def _importer_pieces(skill, modele, etag):
+    # Le fichier éphémère ne contient que le modèle vocal et les noms choisis.
+    # Fermer le descripteur avant la lecture par ASK sous Windows.
+    fichier = NamedTemporaryFile(dir=dossier_pc(), prefix="modele-pieces-", suffix=".json",
+                                 mode="w", encoding="utf-8", delete=False)
+    chemin = Path(fichier.name)
+    try:
+        with fichier:
+            json.dump(modele, fichier, ensure_ascii=False)
+        ask(skill, "set-interaction-model", "--locale", "fr-FR", "--interaction-model",
+            "file:" + str(chemin), "--if-match", etag, "--full-response")
+    finally:
+        chemin.unlink(missing_ok=True)
+
+
+def _preparer_import(profil, local, distant, etag):
+    """Conserver une preuve avant le premier envoi, sans changer les commandes actives."""
+    skill = profil["skill"]
+    precedent = profil.get("modele_alexa")
+    tentative = profil.get("tentative_alexa")
+    recu = _empreinte(distant) if distant else None
+    confirme = (recu and isinstance(precedent, dict) and precedent.get("skill") == skill
+                and precedent.get("empreinte") == recu)
+    en_attente = (recu and isinstance(tentative, dict) and tentative.get("skill") == skill
+                  and recu in (tentative.get("empreinte"), tentative.get("precedente")))
+    origine = _normaliser(json.loads(MODELE.read_bytes())["interactionModel"])
+    if (not isinstance(etag, str) or etag.strip() in ("", "*")
+            or not (distant == local or confirme or en_attente or _vierge(distant)
+                    or (origine and distant == origine))):
+        raise Refus("Modèle Amazon personnalisé ou version non vérifiable. Aucun remplacement.")
+    preuve = dict(skill=skill, empreinte=_empreinte(local))
+    if en_attente and recu != preuve["empreinte"]:
+        # Si le nouvel envoi échoue avant réception, Amazon peut garder le brouillon
+        # précédent. Ne conserver que son empreinte déjà reconnue, jamais ses données.
+        preuve["precedente"] = recu
+    enregistrer_profil(dict(profil, tentative_alexa=preuve))
+    profil["tentative_alexa"] = preuve
+
+
+def synchroniser(profil, zones):
+    """À la demande du bureau, relais arrêté et verrou exclusif détenu par l’appelant."""
+    def echec(message):
+        return dict(ok=False, message=message)
+
+    try:
+        skill = profil["skill"]
+        if not SKILL.fullmatch(skill) or not profil.get("serveur") or profil.get("temporaire"):
+            return echec("Vérifiez la skill du foyer et arrêtez le relais avant la synchronisation.")
+        autorisees = {p["zone"] for p in resume_pieces(profil)}
+        if not isinstance(zones, list) or not all(isinstance(z, str) and z in autorisees for z in zones):
+            return echec("Enregistrez les pièces du foyer avant de les synchroniser.")
+        modele = generer(zones)
+        local = _normaliser(modele["interactionModel"])
+        if not local or local[0] != "studio maison":
+            return echec("Le modèle français du kit n’est pas reconnu. Vérifiez l’installation.")
+        if not profil_present():
+            return echec("Connectez le compte développeur dans Installation → Alexa.")
+        if not _service_initial(skill):
+            return echec("La skill n’est pas le brouillon français de démonstration. Vérifiez sa destination.")
+        distant, etag = _modele_distant(skill)
+        statut = _statut_compilation(skill) if distant == local else None
+        if distant != local or statut == "FAILED":
+            _preparer_import(profil, local, distant, etag)
+            _importer_pieces(skill, modele, etag)
+            statut = None
+        # Une phrase sans slot du modèle de ce foyer convient aussi en l’absence de cuisine.
+        intention = next(i for i in modele["interactionModel"]["languageModel"]["intents"]
+                         if i["name"].startswith("Pause"))
+        confirmation = _confirmer_compilation(skill, local, (intention["samples"][0], intention["name"]), statut)
+        if not confirmation["ok"]:
+            return echec(confirmation["message"])
+        preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local))
+        nouveau = dict(profil, zones_alexa=zones.copy(), modele_alexa=preuve)
+        nouveau.pop("tentative_alexa", None)
+        enregistrer_profil(nouveau)
+        profil.pop("tentative_alexa", None)
+        profil.update(nouveau)
+        return dict(ok=True, message="Commandes Alexa synchronisées. Redémarrez le relais du foyer.",
+                    zones_alexa=zones.copy())
+    except Refus as erreur:
+        return echec(str(erreur))
+    except (ErreurPC, KeyError, AttributeError, IndexError, OSError, TypeError, ValueError, StopIteration):
+        return echec("Synchronisation non confirmée. Vérifiez la connexion Amazon et la compilation "
+                     "du modèle français, puis réessayez avec les mêmes pièces.")
 
 
 def executer(demande):

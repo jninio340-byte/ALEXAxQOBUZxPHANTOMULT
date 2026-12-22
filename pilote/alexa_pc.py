@@ -17,8 +17,9 @@ from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
 from console_pc import associer, changer_service, restaurer
 from controle_pc import commande_pc
 from lambda_function import NAMES, Refus
+from modele_pieces import exemple, resoudre, zones_actives
 from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
-from pieces_pc import commande_piece
+from pieces_pc import commande_pieces
 
 
 ACCUEIL = "Studio Maison est prêt. Dites, joue au salon le titre Get Lucky de Daft Punk."
@@ -30,6 +31,15 @@ def repondre(texte, ouvert=False):
     if ouvert:
         contenu["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": "Quelle commande musicale ?"}}
     return {"version": "1.0", "response": contenu}
+
+
+def _accueil(profil):
+    zones = zones_actives(profil)
+    if "Salon" in zones:
+        return ACCUEIL
+    if not zones:
+        return "Studio Maison est prêt. Synchronisez vos pièces dans Commandes Alexa sur le PC."
+    return f"Studio Maison est prêt. Dites, {exemple(zones[0])}."
 
 
 def traiter(demande):
@@ -45,19 +55,25 @@ def traiter(demande):
         if compte != profil.get("compte"):
             return repondre("Ce compte Alexa n’est pas associé à ce PC.")
         if demande.get("type") == "LaunchRequest":
-            return repondre(ACCUEIL, ouvert=True)
+            return repondre(_accueil(profil), ouvert=True)
         intention = demande.get("intent") or {}
         nom = intention.get("name")
         if demande.get("type") != "IntentRequest":
             return repondre("Demande non reconnue.")
         if nom in FERMER:
             return repondre("À bientôt.")
-        if nom not in NAMES:
-            return repondre(ACCUEIL, ouvert=True)
+        if not isinstance(nom, str) or nom.startswith("AMAZON."):
+            return repondre(_accueil(profil), ouvert=True)
+        # Le nom d’intention compilé détermine la pièce. Aucun champ de la
+        # demande entrante ne peut désigner directement une sortie ou un groupe.
+        if "pieces" in profil or "modele_alexa" in profil:
+            intention, zone = resoudre(intention, zones_actives(profil))
+        elif nom not in NAMES:
+            return repondre(_accueil(profil), ouvert=True)
         service = MusicAssistant(profil["adresse"], profil["jeton"])
         service.verifier_serveur(profil["serveur"])
         if "pieces" in profil:
-            message = commande_piece(service, profil, intention)
+            message = commande_pieces(service, profil, intention, [zone])
         elif profil.get("natif"):
             from sendspin_pc import verifier_sortie
             natif = profil["natif"]
@@ -67,7 +83,7 @@ def traiter(demande):
         elif profil.get("lecteur"):
             message = commande_pc(service, profil["lecteur"], profil["qobuz"], intention)
         else:
-            raise Refus("Choisissez la sortie du salon dans Studio Maison.")
+            raise Refus("Associez un lecteur dans la page Pièces de Studio Maison.")
         return repondre(message)
     except (Refus, ErreurPC) as erreur:
         return repondre(str(erreur))
@@ -90,13 +106,20 @@ def identifier(service):
 def connecter(adresse, skill, bureau=False):
     if not re.fullmatch(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", skill):
         raise ErreurPC("Vérifiez l’identifiant de Studio Maison.")
-    if (dossier_pc() / "lecteur.dpapi").exists() and charger_profil().get("temporaire"):
+    precedent = charger_profil() if (dossier_pc() / "lecteur.dpapi").exists() else {}
+    if precedent.get("temporaire"):
         raise ErreurPC("Arrêtez la session Alexa avant de changer de profil.")
     serveur = MusicAssistant(adresse).verifier_serveur()
     jeton = autoriser(adresse)
     service = MusicAssistant(adresse, jeton)
     service.verifier_serveur(serveur)
     profil = dict(adresse=adresse, jeton=jeton, skill=skill, serveur=serveur)
+    if precedent.get("skill") == skill:
+        # Conserver uniquement les preuves du modèle du kit pour cette skill.
+        # Aucun ancien lecteur ou nom de pièce n’est repris.
+        for cle in ("modele_alexa", "tentative_alexa"):
+            if precedent.get(cle):
+                profil[cle] = precedent[cle]
     if bureau:
         # L’EXE associe ensuite la sortie native ou une enceinte réseau explicite.
         # Ne jamais retenir le navigateur d’un tiers comme destination par défaut.
@@ -360,6 +383,8 @@ def main():
                     from sendspin_pc import SORTIE, associer_lecteur
                     associer_lecteur(profil, options.sortie or SORTIE, rattacher)
                     print("Lecteur Sendspin autonome associé.")
+                elif "pieces" in profil and not profil["pieces"]:
+                    raise ErreurPC("Associez un lecteur à une pièce dans Studio Maison.")
                 elif options.automatique or ((profil.get("natif") or profil.get("pieces")) and options.minutes is None):
                     from surveillance_pc import Surveillance
                     Surveillance(profil, rattacher).executer(session)

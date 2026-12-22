@@ -10,8 +10,8 @@ using static StudioMaison.V;
 [assembly: AssemblyTitle("Studio Maison")]
 [assembly: AssemblyCompany("Studio Maison")]
 [assembly: AssemblyProduct("Studio Maison")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace StudioMaison
 {
@@ -52,7 +52,7 @@ namespace StudioMaison
             var bandeau=Boite(H(Badge("marque",48,"#ADFFD8","#024A3E"),Trou(14),T("Studio Maison",26,"White",700)),"#0C3B34",0,28,false);
             var installer=Bouton("Installer et ouvrir",()=>Deployer(true),true,"install");
             var fermer=Bouton("Annuler",Close);fermer.Margin=M(0,0,10);
-            options.Children.Add(T("Installer Studio Maison 1.1",25,Encre,650));
+            options.Children.Add(T("Installer Studio Maison 1.2",25,Encre,650));
             options.Children.Add(Trou(0,10));
             options.Children.Add(T("Préparez votre foyer et écoutez Qobuz avec Alexa sur ce PC ou sur les enceintes de vos pièces.",15,Gris));
             options.Children.Add(Trou(0,21));

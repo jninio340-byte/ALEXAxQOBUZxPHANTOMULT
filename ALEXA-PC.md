@@ -1,24 +1,34 @@
 # Commander Qobuz depuis la console Alexa
 
-**Avec [Studio Maison 1.1 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert plus de lecteur Web.
+**Avec [Studio Maison 1.2 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
 
 | Choix dans l’EXE | Fonctionnement du relais |
 | --- | --- |
 | **Audio** | Associez la sortie du PC pour écouter avec le lecteur Sendspin autonome. Sur une installation existante sans affectation, « salon » continue de désigner le PC. |
-| [**Pièces**](BUREAU.md#enceintes-du-foyer) | Choisissez le salon et, si nécessaire, la cuisine parmi les lecteurs compatibles de Music Assistant. Le relais accepte les lecteurs individuels identifiables pour AirPlay, Google Cast, DLNA et Sonos, avec contrôle du volume. Chaque pièce a une destination distincte. Le PC peut servir dans une seule pièce, ou dans aucune. La commande de transfert reste réservée au pilote Lambda. |
+| [**Pièces**](BUREAU.md#enceintes-du-foyer) | Laissez la page ouverte pour actualiser les lecteurs toutes les 15 secondes. Ajoutez, renommez ou retirez vos pièces. Vous pouvez [reprendre leurs noms depuis Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Associez un lecteur individuel identifiable et réglable par pièce. Le PC peut servir dans une seule pièce, ou dans aucune. |
+| [**Commandes Alexa**](BUREAU.md#commandes-alexa) | Synchronisez les pièces que vous souhaitez nommer dans la skill de développement. Une demande Alexa cible une pièce. |
+| [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces) | Choisissez une ou plusieurs pièces dans l’EXE. Le volume se règle individuellement. La sélection multiple ne modifie pas les destinations d’Alexa. Le transfert de file reste réservé au pilote Lambda. |
 | [**Tunnel Alexa**](BUREAU.md#tunnel-alexa) | Conservez le tunnel rapide à adresse variable ou configurez un tunnel nommé avec le domaine et le jeton du foyer. Seul le relais reçoit les requêtes d’Alexa. |
 | [**Diagnostic**](BUREAU.md#vérifications-finales) | Relancez le bilan silencieux de fin d’installation. Il vérifie le serveur, la recherche Qobuz, les lecteurs et volumes, le dernier contrôle de routage Alexa de cette connexion et le démarrage Windows. Confirmez ensuite le son en lançant un titre dans chaque pièce à tour de rôle. |
 
 Les scripts et les fichiers `.cmd` de ce guide concernent la copie de développement. Ils ne sont pas nécessaires pour utiliser l’EXE. **Un seul PC doit gérer la destination d’une même skill.**
+
+## Mettre à jour les noms des pièces pour Alexa
+
+1. Dans **Réglages**, arrêtez le relais. Dans **Pièces**, vérifiez les noms, les lecteurs et les plafonds, puis cliquez sur **Enregistrer les pièces**.
+2. Ouvrez **Commandes Alexa**. Cochez les pièces que vous voulez commander à la voix, cliquez sur **Synchroniser la sélection** et confirmez l’envoi à la skill **Studio Maison** du foyer. Le modèle français envoyé à Amazon contient les noms sélectionnés. Choisissez des noms courts et distincts, sans information personnelle.
+3. Attendez la confirmation de la compilation et relancez le relais. Après un ajout, un changement de nom ou un retrait, recommencez la synchronisation pour mettre à jour les phrases reconnues. En cas de modèle personnalisé ou de destination inconnue, vérifiez la skill dans la console avant toute autre intervention.
+
+Choisissez de **1 à 20 pièces** pour le modèle vocal. Cette limite vient des douze commandes musicales par pièce et des cinq intentions intégrées du [modèle Alexa](ALEXA.md#commandes-alexa-de-studio-maison). La liste locale peut dépasser 20 pièces. Les pièces laissées de côté restent utilisables depuis **Lecteur Qobuz**.
 
 ## Utiliser le PC déjà associé
 
 1. Ouvrez votre session Windows. Si le démarrage automatique est activé, la tâche reprend la VM du kit, attend Music Assistant, puis lance le relais et le lecteur Sendspin si une pièce utilise le PC. Une VM déjà active reste en marche. Le micro du PC n’est pas utilisé. Le PC doit rester allumé et connecté au réseau, même si seules les enceintes réseau diffusent la musique.
 2. Dans la [console développeur Alexa](https://developer.amazon.com/alexa/console/ask), ouvrez **Studio Maison → Test → Development → French (FR)**. Utilisez **Alexa Simulator**. Le profileur d’intentions de l’onglet Build ne joue aucune musique.
 3. Vérifiez **Diagnostic** dans l’EXE, ou [Etat-Alexa-PC.cmd](Etat-Alexa-PC.cmd) depuis les sources. Attendez la confirmation du routage Amazon. Après un changement d’adresse, Amazon peut continuer à utiliser l’ancienne pendant plusieurs minutes. La sonde de routage demande « ouvre studio maison » et vérifie l’adresse et la réponse du relais, sans lancer de musique.
-4. Réglez la destination à très faible volume. Dans le simulateur, tapez **ouvre studio maison**. Attendez la réponse « Studio Maison est prêt », puis tapez **joue au salon le titre get lucky daft punk**. La lecture remplace la file de la pièce choisie.
+4. Réglez la destination à très faible volume. Dans le simulateur, tapez **ouvre studio maison**. Attendez la réponse « Studio Maison est prêt », puis tapez **joue au salon le titre get lucky daft punk** si le salon est configuré. Pour une pièce nommée « Chambre », essayez **joue dans la chambre le titre get lucky daft punk**. La lecture remplace la file de la pièce choisie.
 
-Après une commande musicale, la conversation se termine. Pour envoyer une autre commande, rouvrez la skill ou saisissez la demande complète.
+Après une commande musicale, la conversation se termine. Pour envoyer une autre commande, rouvrez la skill ou saisissez la demande complète. Avec un nom personnalisé, essayez « joue dans la pièce atelier le titre la bohème » en remplaçant « atelier » par le nom enregistré. Les phrases suivantes supposent que le salon et la cuisine font partie des pièces vocales du foyer.
 
 | Action | Phrase à saisir dans Alexa Simulator |
 | --- | --- |
@@ -107,7 +117,7 @@ Le démarrage est installé pour ce compte uniquement, sans mot de passe enregis
 
 ## Vérifications
 
-Le lecteur autonome a diffusé Qobuz sur les haut-parleurs du PC avec le lecteur Web au repos. Le processus du tunnel rapide a été interrompu pendant la lecture. La file a continué et les commandes Amazon ont fonctionné sur le nouveau tunnel après environ cinq minutes de propagation. La tâche a aussi repris une VM enregistrée en mode silencieux. Le passage au-delà de deux heures a été contrôlé avec une horloge simulée. Le redémarrage physique de Windows, le tunnel nommé avec un domaine réel, le microphone et les [Phantom dans les deux pièces](DEVIALET.md) restent à vérifier.
+Le lecteur autonome a diffusé Qobuz sur les haut-parleurs du PC avec le lecteur Web au repos. Le processus du tunnel rapide a été interrompu pendant la lecture. La file a continué et les commandes Amazon ont fonctionné sur le nouveau tunnel après environ cinq minutes de propagation. La tâche a aussi repris une VM enregistrée en mode silencieux. Le passage au-delà de deux heures a été contrôlé avec une horloge simulée. Pour chaque nouveau foyer, testez séparément les noms synchronisés dans la console, l’écoute simultanée et les commandes au microphone. Le redémarrage physique de Windows, le tunnel nommé avec un domaine réel et les [Phantom dans les deux pièces](DEVIALET.md) restent à vérifier.
 
 Les tests automatisés emploient des données fictives. Pour les rejouer, utilisez la racine du projet.
 

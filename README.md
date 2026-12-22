@@ -4,27 +4,32 @@
 
 **[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-**Studio Maison 1.1 pilote Qobuz sur le PC ou sur les enceintes réseau du salon et de la cuisine.** Sur Windows 10 ou 11 x64, ouvrez l’EXE et choisissez **Installer et ouvrir**. Suivez les [six étapes](BUREAU.md#première-installation) pour préparer le serveur, autoriser vos comptes et choisir les sorties. Si vous avez déjà la version 1.0, consultez la [procédure de mise à jour](BUREAU.md#mise-à-jour).
+**Studio Maison 1.2** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
+
+[Première installation](BUREAU.md#première-installation) · [Mettre à jour la version 1.0 ou 1.1](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
+
+![Noms personnalisés, affectations et plafonds dans un foyer fictif](docs/pieces.png)
 
 | Dans l’application | Ce que vous pouvez faire |
 | --- | --- |
-| [Pièces](BUREAU.md#enceintes-du-foyer) | Retrouver les enceintes identifiées par Music Assistant et les affecter au salon et à la cuisine. Le PC peut servir dans une seule pièce. |
-| [Réglages de volume](BUREAU.md#réglages-disponibles) | Choisir le plafond par pièce dans **Pièces**. La valeur initiale est de 5 %. Plage de 1 à 5 % pour le PC et de 1 à 15 % pour le réseau. |
-| Lecteur Qobuz | Choisir une pièce, rechercher un titre, un artiste, un album ou une playlist, puis commander la lecture. |
+| [Pièces](BUREAU.md#enceintes-du-foyer) | Retrouver automatiquement les lecteurs compatibles de Music Assistant. Créer, renommer ou retirer des pièces sans nombre prédéfini. Le compteur « +1 » indique un lecteur réseau disponible à affecter. |
+| [Importer de Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant) | Reprendre les noms du foyer sans jeton, ou par accès ponctuel au serveur local. Vous choisissez les noms à importer et le lecteur de chaque pièce. |
+| [Plafonds de volume](BUREAU.md#réglages-disponibles) | Choisir le plafond par pièce dans **Pièces**. La valeur initiale est de 5 %. Plage de 1 à 5 % pour le PC et de 1 à 15 % pour le réseau. |
+| [Commandes Alexa](BUREAU.md#commandes-alexa) | Synchroniser les noms choisis avec la skill de développement et consulter les phrases correspondantes. Jusqu’à 20 pièces vocales dans ce modèle. |
+| [Lecteur Qobuz](BUREAU.md#diffusion-dans-plusieurs-pièces) | Écouter dans une ou plusieurs pièces. Choisissez des files indépendantes ou une file commune pour un groupe permanent compatible dans Music Assistant. |
 | [Tunnel Alexa](BUREAU.md#tunnel-alexa) | Conserver le tunnel temporaire ou utiliser une adresse fixe avec un domaine et un jeton Cloudflare. |
-| [Diagnostic](BUREAU.md#vérifications-finales) | Relancer le test silencieux de fin d’installation et identifier les points à vérifier avant l’écoute. |
 
-![Pièces et plafonds dans Studio Maison avec des données de démonstration](docs/pieces.png)
-
-**État des essais** — Sur le PC, le trajet console Alexa → Music Assistant → Qobuz → haut-parleurs a fait l’objet d’une écoute confirmée. Les deux pièces de la version 1.1 et la reconnexion du tunnel nommé ont été testées en simulation. Les essais sur domaine réel, sur un nouveau PC vierge et sur Echo et Phantom Ultimate restent à effectuer.
+**État des essais** — Sur le PC, le trajet console Alexa → Music Assistant → Qobuz → haut-parleurs a fait l’objet d’une écoute confirmée. L’import Home Assistant, la compilation du nouveau modèle vocal et les deux modes de diffusion multiple ont été testés en simulation. Les essais sur domaine fixe, PC vierge, Echo et Phantom Ultimate restent à effectuer.
 
 [Voir le tableau de bord](docs/bureau.png) · [Guide technique](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
 ## Écouter Qobuz depuis la console Alexa
 
-Si le démarrage automatique est activé, le relais se lance à l’ouverture de la session Windows du foyer. Dans la [console Amazon](https://developer.amazon.com/alexa/console/ask), ouvrez **Studio Maison → Test → Development → French (FR)**. Saisissez « ouvre studio maison », puis « joue au salon le titre get lucky daft punk ». Si une enceinte est affectée à la cuisine, essayez « joue dans la cuisine le titre la bohème » après ouverture de la skill. Chaque demande agit sur la pièce nommée. L’EXE ne transfère pas la file d’une pièce à l’autre.
+Après avoir enregistré les pièces, ouvrez **Commandes Alexa** et synchronisez la sélection avec le relais arrêté. Relancez le relais. Dans la [console Amazon](https://developer.amazon.com/alexa/console/ask), ouvrez **Studio Maison → Test → Development → French (FR)**. Saisissez « ouvre studio maison », puis une phrase proposée par l’application, comme « joue au bureau le titre get lucky » pour une pièce nommée Bureau.
 
-Le mode automatique n’a pas de limite de deux heures. Un [tunnel nommé](BUREAU.md#tunnel-alexa) évite le changement de destination Amazon après une coupure. Sans domaine, l’application renouvelle le tunnel temporaire et attend la confirmation du simulateur. [Guide du relais et des commandes](ALEXA-PC.md)
+La voix agit sur une pièce à la fois. Dans **Lecteur Qobuz**, le bouton **Plusieurs pièces** permet de choisir des destinations supplémentaires. La synchronisation sonore dépend des enceintes et de leurs protocoles. L’EXE ne transfère pas la file d’une pièce à l’autre.
+
+Le mode automatique démarre à l’ouverture de la session Windows du foyer et fonctionne sans limite de deux heures. Un [tunnel nommé](BUREAU.md#tunnel-alexa) évite le changement de destination Amazon après une coupure. Sans domaine, l’application renouvelle le tunnel temporaire et attend la confirmation du simulateur. [Guide du relais et des commandes](ALEXA-PC.md)
 
 ## Préparer un profil dans le navigateur
 
@@ -119,6 +124,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Studio Maison 1.2 pour Windows | Pour adapter l’installation à chaque logement, [Pièces](BUREAU.md#enceintes-du-foyer) détecte les lecteurs et accepte les noms importés de Home Assistant, avec un plafond par pièce. Le modèle Alexa reprend les pièces choisies. Le lecteur diffuse sur plusieurs files ou une [file commune](BUREAU.md#diffusion-dans-plusieurs-pièces) après contrôle des membres. | Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et mise à jour isolée depuis la 1.1. Contrôle du catalogue, du lecteur et du brouillon existant sans modifier le foyer. Import Home Assistant, compilation Alexa personnalisée, reprise sur échec et diffusion multiple simulés. |
 | Studio Maison 1.1 pour Windows | La nouvelle [page Pièces](BUREAU.md#enceintes-du-foyer) permet de choisir les lecteurs de Music Assistant et les plafonds du salon et de la cuisine. L’association ne demande plus de lecteur Web. L’[adresse fixe](BUREAU.md#tunnel-alexa) évite de changer le point d’entrée après une coupure. Le test automatique repère les réglages manquants avant la première écoute. | Tests Python, Node, PowerShell, interface WPF, installation isolée et vérification de l’EXE. Inventaire, lecteur et catalogue du foyer consultés sans écriture. Ouverture confirmée via le simulateur Amazon sur le relais temporaire existant. Enceintes réseau et tunnel nommé simulés. |
 | Guide d’installation Windows 1.0 | Le [guide illustré](BUREAU.md) distingue les sorties du PC des enceintes réseau. Il précise les validations manuelles, le périmètre des réglages et les essais à effectuer dans chaque foyer. | Parcours relu dans l’EXE et ses sources, déploiement isolé et consultation du lecteur et du catalogue sur une installation existante. Aucun changement de programme ni essai sur Phantom. |
 | Application Windows 1.0 | Un seul EXE installe l’interface et ses outils par utilisateur. Un nouvel assistant guide le premier démarrage. La recherche Qobuz, les commandes de lecture, la sortie et les réglages sont accessibles depuis le bureau. | Déploiement sur un profil de test isolé, essai de l’interface avec données fictives, détection du lecteur et recherche Qobuz en lecture seule sur le foyer existant. Les opérations d’installation du serveur et d’écriture sur les comptes sont testées en simulation pour cette version. |

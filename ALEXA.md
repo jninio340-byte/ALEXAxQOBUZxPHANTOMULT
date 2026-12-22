@@ -2,6 +2,16 @@
 
 **Pour lancer réellement la musique**, suivez le [guide du relais Windows](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours. Les erreurs ci-dessous ont été observées avec le service de démonstration précédent.
 
+## Commandes Alexa de Studio Maison
+
+Dans Studio Maison 1.2 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais avant la synchronisation. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez les pièces à commander à la voix, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle à la skill de développement du foyer. Répétez cette opération après un changement de noms. Les noms sélectionnés font partie des phrases envoyées à Amazon.
+
+Le [générateur Windows](pilote/modele_pieces.py) crée douze intentions musicales par pièce et conserve cinq intentions intégrées. Avec la [limite de 250 intentions par skill](https://www.developer.amazon.com/en-US/docs/alexa/custom-skills/create-the-interaction-model-for-your-skill.html), choisissez **jusqu’à 20 pièces** à la fois pour Alexa. Les autres pièces restent disponibles dans l’application Windows.
+
+Pour vérifier une nouvelle pièce, par exemple « Bureau », saisissez « joue au bureau le titre la bohème » dans **Build → Evaluate Model → Utterance Profiler** et vérifiez le titre extrait. Une fois la compilation confirmée, redémarrez le relais. Dans **Test → Alexa Simulator**, ouvrez Studio Maison puis répétez la phrase à faible volume. Vérifiez le son dans la pièce nommée et le silence dans les autres. Pour [écouter dans plusieurs pièces](BUREAU.md#diffusion-dans-plusieurs-pièces), utilisez le lecteur de l’EXE.
+
+**Le reste de cette page décrit le modèle historique salon et cuisine.** Les 182 exemples du kit et les intentions de transfert concernent ce modèle. Son fichier `fr-FR.json` ne contient pas les noms personnalisés. Utilisez une skill de test distincte pour les essais manuels ci-dessous afin de conserver le modèle du foyer.
+
 ## Résultats du 21 décembre 2026
 
 La skill de développement **Studio Maison** a été testée dans la console Amazon en français de France. Pour reprendre sur le deuxième PC avec le même compte développeur, ouvrez la skill existante. Créez une autre skill uniquement pour un déploiement distinct. N’importez pas le modèle dans une skill d’un autre projet.
@@ -83,4 +93,4 @@ Chaque exécution crée un nouveau `tests.csv` hors du dépôt. Le script relèv
 
 La reconnaissance au microphone demande un essai distinct. L’onglet **Test** de la console et les appareils Echo peuvent appeler le service et agir sur de vraies enceintes. Gardez le volume bas et vérifiez la destination. Le [guide Amazon des essais](https://developer.amazon.com/en-US/blogs/alexa/alexa-skills-kit/2021/12/how-to-test-your-alexa-skills-on-developer-console) décrit le simulateur vocal et les essais sur appareil.
 
-Pour cette étape, consultez les sections 3 et 4 de `INSTALLATION.md` dans le dépôt. Le fichier `lambda.zip` contient uniquement `lambda_function.py` à la racine, selon les [instructions AWS pour Python](https://docs.aws.amazon.com/fr_fr/lambda/latest/dg/python-package.html). Le gestionnaire est `lambda_function.lambda_handler`. Configurez le déclencheur et les variables propres à ce foyer dans AWS. Le kit ne déploie rien et ne contient aucun identifiant du foyer.
+Pour le pilote Lambda à deux zones, consultez les sections 3 et 4 de [l’installation technique](INSTALLATION.md#3-préparer-laccès-sécurisé-de-ce-foyer). Le fichier `lambda.zip` contient uniquement `lambda_function.py` à la racine, selon les [instructions AWS pour Python](https://docs.aws.amazon.com/fr_fr/lambda/latest/dg/python-package.html). Le gestionnaire est `lambda_function.lambda_handler`. Configurez le déclencheur et les variables propres à ce foyer dans AWS. Le kit ne déploie rien et ne contient aucun identifiant du foyer. Le [relais Windows](ALEXA-PC.md) fonctionne sans Lambda.

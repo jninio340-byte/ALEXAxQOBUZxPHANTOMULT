@@ -1,12 +1,25 @@
 """Commandes Qobuz communes et destination Sendspin historique du PC."""
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 import hashlib
 import re
+from typing import Callable
 
+from connexion_pc import ErreurPC
 from lambda_function import MEDIA, NAMES, VOLUME, Refus
 
 
 _TRANSPORT = {"Pause": "pause", "Arreter": "stop", "Reprendre": "play",
               "Suivant": "next", "Precedent": "previous"}
+
+
+@dataclass(frozen=True)
+class Cible:
+    zone: str
+    lecteur: str
+    plafond: int
+    lire: Callable[[], dict]
+    lieu: str
 
 
 def _valeur(intention, nom):
@@ -136,12 +149,72 @@ def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_nat
 
 
 def commande_lecteur(appel, lecteur_id, qobuz_id, intention, plafond, *, lire, lieu, selection):
-    """lire() récupère à chaque appel l’état d’une destination dont l’identité est vérifiée."""
-    action = NAMES[intention["name"]][0]
-    if (not isinstance(lecteur_id, str) or not lecteur_id.strip() or not lecteur_id.isprintable()
-            or not isinstance(qobuz_id, str) or not re.fullmatch(r"qobuz--[a-zA-Z0-9_-]+", qobuz_id)
-            or type(plafond) is not int or not 1 <= plafond <= 15):
+    """Une seule file MA, dont l'identité est vérifiée par lire()."""
+    cible = Cible(lieu, lecteur_id, plafond, lire, lieu)
+    return commande_lecteurs(appel, qobuz_id, intention, [cible], selection)
+
+
+def _verifier_cibles(cibles, action, echecs):
+    """Lire toutes les destinations avant l'envoi. Seuls arrêt et pause restent prioritaires."""
+    volumes = {}
+    for cible in cibles:
+        try:
+            volumes[cible.lecteur] = _verifier_lecteur(cible.lire(), action, cible.plafond)
+        except (ErreurPC, Refus, OSError) as exc:
+            if len(cibles) == 1:
+                raise
+            if action not in ("Pause", "Arreter"):
+                message = str(exc) if isinstance(exc, (ErreurPC, Refus)) else "Vérifiez le lecteur."
+                raise Refus(f"{cible.zone} — {message} Aucune commande envoyée.") from None
+            echecs.append(cible.zone)
+    return volumes
+
+
+def _diffuser(appel, action, cibles, echecs, uri):
+    """Un appel HTTP indépendant par file, sans regrouper les appareils ni rejouer un ordre."""
+    def envoyer(cible):
+        if action in MEDIA:
+            appel("player_queues/play_media", queue_id=cible.lecteur, media=uri, option="replace")
+        else:
+            appel("player_queues/" + _TRANSPORT[action], queue_id=cible.lecteur)
+
+    if len(cibles) == 1:
+        envoyer(cibles[0])
+        lieu = cibles[0].lieu
+    else:
+        # MusicAssistant ouvre une connexion par requête et partage une échéance
+        # absolue entre elles. Le démarrage rapproché n’est pas synchronisé.
+        with ThreadPoolExecutor() as pool:
+            ordres = {c.zone: pool.submit(envoyer, c) for c in cibles if c.zone not in echecs}
+            for zone, ordre in ordres.items():
+                try:
+                    ordre.result()
+                except (ErreurPC, Refus, OSError):
+                    echecs.append(zone)
+        if echecs:
+            nombre = len(cibles) - len(echecs)
+            detail = ", ".join(echecs[:4]) + ("…" if len(echecs) > 4 else "")
+            raise Refus(f"Envois confirmés pour {nombre} sur {len(cibles)}. "
+                        f"Vérifiez séparément {detail} avant de réessayer.")
+        lieu = f"dans {len(cibles)} pièces"
+    if action in MEDIA:
+        return f"Lecture Qobuz demandée {lieu}."
+    return f"Commande envoyée {lieu}."
+
+
+def commande_lecteurs(appel, qobuz_id, intention, cibles, selection=None):
+    """Résoudre une seule URI puis contrôler toutes les sorties avant le premier envoi."""
+    nom = intention.get("name") if isinstance(intention, dict) else None
+    if not isinstance(nom, str) or nom not in NAMES or NAMES[nom][0] == "Transferer":
+        raise Refus("Choisissez une commande disponible sur ces lecteurs.")
+    action = NAMES[nom][0]
+    if (not cibles or not isinstance(qobuz_id, str) or not re.fullmatch(r"qobuz--[a-zA-Z0-9_-]+", qobuz_id)
+            or any(not isinstance(c.lecteur, str) or not c.lecteur.strip() or not c.lecteur.isprintable()
+                   or type(c.plafond) is not int or not 1 <= c.plafond <= 15 for c in cibles)
+            or len({c.lecteur for c in cibles}) != len(cibles)):
         raise Refus("Vérifiez le lecteur, la source Qobuz et le plafond choisi.")
+    if action in VOLUME and len(cibles) != 1:
+        raise Refus("Réglez le volume d’une seule pièce à la fois.")
 
     if selection is not None and (action not in MEDIA or not isinstance(selection, str)
                                   or not re.fullmatch("[a-f0-9]{64}", selection)):
@@ -149,27 +222,30 @@ def commande_lecteur(appel, lecteur_id, qobuz_id, intention, plafond, *, lire, l
     if action in MEDIA:
         recherche = _valeur(intention, "recherche")
         _verifier_recherche(qobuz_id, MEDIA[action], recherche)
+    if action in VOLUME:
+        cible = cibles[0]
+        plafond = cible.plafond
     if action == "Volume":
         valeur = _valeur(intention, "niveau")
         if not re.fullmatch(r"[0-9]{1,3}", valeur) or int(valeur) > plafond:
             raise Refus(f"Choisissez un volume de zéro à {plafond} pour cent.")
         niveau = int(valeur)
 
-    volume = _verifier_lecteur(lire(), action, plafond)
+    echecs = []
+    volumes = _verifier_cibles(cibles, action, echecs)
+    uri = None
     if action in MEDIA:
         uri = _rechercher(appel, qobuz_id, MEDIA[action], recherche, selection)
-        # La recherche peut durer plusieurs secondes. Recontrôler la destination avant lecture.
-        _verifier_lecteur(lire(), action, plafond)
-        appel("player_queues/play_media", queue_id=lecteur_id, media=uri, option="replace")
-        return f"Lecture Qobuz demandée {lieu}."
+        # La recherche peut durer plusieurs secondes. Recontrôler toutes les pièces.
+        _verifier_cibles(cibles, action, echecs)
     if action in VOLUME:
+        volume = volumes[cible.lecteur]
         if action == "Monter":
             if volume >= plafond:
                 raise Refus("Le plafond du lecteur est déjà atteint.")
             niveau = min(plafond, volume + 2)
         elif action == "Baisser":
             niveau = max(0, min(plafond, volume - 2))
-        appel("players/cmd/volume_set", player_id=lecteur_id, volume_level=niveau)
-        return f"Volume demandé {lieu}, {niveau} pour cent."
-    appel("player_queues/" + _TRANSPORT[action], queue_id=lecteur_id)
-    return f"Commande envoyée {lieu}."
+        appel("players/cmd/volume_set", player_id=cible.lecteur, volume_level=niveau)
+        return f"Volume demandé {cible.lieu}, {niveau} pour cent."
+    return _diffuser(appel, action, cibles, echecs, uri)

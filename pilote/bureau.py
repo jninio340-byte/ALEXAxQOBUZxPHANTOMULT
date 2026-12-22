@@ -15,13 +15,16 @@ from connexion_pc import (ErreurPC, MusicAssistant, adresse_privee, charger_prof
 from console_pc import manifeste
 from controle_pc import commande_pc, resultats_qobuz, verifier_destination
 from lambda_function import MEDIA, NAMES, Refus
-from pieces_pc import (commande_piece, configurer_pieces, destination, inventaire,
+from modele_pieces import MAX_PIECES_ALEXA, exemple, zones_actives
+from pieces_pc import (commande_pieces, configurer_pieces, destination, inventaire,
                        resume_pieces)
 from sendspin_pc import _programme, verifier_sortie
 from tunnel_pc import configurer_tunnel, etat_tunnel
+from zones_ha import importer_zones
 
 
 RACINE = Path(__file__).resolve().parents[1]
+MAX_REQUETE = 1024 * 1024
 SILENCIEUX = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SKILL = re.compile(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
 PHASES = {"connecté", "arrêté", "restauration à vérifier", "préparation du lecteur",
@@ -104,8 +107,14 @@ def _joueur(service, profil, zone):
     return joueur
 
 
-def _lecture(reponse, service, profil):
-    joueur = _joueur(service, profil, reponse["piece"])
+def _lecture(reponse, service, profil, groupe=None):
+    if groupe is not None:
+        from groupes_pc import etat_groupe
+        joueur = etat_groupe(service, profil, groupe)
+        reponse["nomGroupe"] = _texte(joueur.get("display_name") or joueur.get("name")) or "File commune"
+        reponse["plafond"] = joueur.get("plafond", reponse["plafond"])
+    else:
+        joueur = _joueur(service, profil, reponse["piece"])
     lecteur = joueur["player_id"]
     niveau = joueur.get("volume_level")
     lecture = joueur.get("playback_state")
@@ -146,13 +155,14 @@ def _adresse_vm():
     return adresse_privee(texte.removeprefix("STUDIO_IP=")) if texte.startswith("STUDIO_IP=") else ""
 
 
-def etat(adresse="", piece="Salon"):
+def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
     actif = relais_actif()
     resultat = dict(ok=True, message="", profil=False, adresse="", skill="", natif=False, sortie="",
                     serveur=False, qobuz=False, lecteur=False, relais=actif,
                     etat=_phase() if actif else "arrêté", connecte=False, volume=-1, lecture="idle",
                     titre="", artiste="", album="", duree=0, position=0, acces=False,
-                    pieces=[], piece="Salon", plafond=5, fixe=False, hote="", restauration=False,
+                    pieces=[], piece="", plafond=5, fixe=False, hote="", restauration=False,
+                    zones_alexa=[], synchronise=False, groupe=groupe is not None,
                     automatique=False, routage=False)
     try:
         if not (dossier_pc() / "lecteur.dpapi").is_file():
@@ -168,24 +178,39 @@ def etat(adresse="", piece="Salon"):
         profil = charger_profil()
         natif = profil.get("natif") or {}
         pieces = resume_pieces(profil)
-        choix = next((p for p in pieces if p["zone"] == piece), None)
+        for p in pieces:
+            p["exemple"] = exemple(p["zone"])
+        resultat["max_alexa"] = MAX_PIECES_ALEXA
+        choix = next((p for p in pieces if p["zone"] == piece), pieces[0] if pieces else None)
         resultat.update(etat_tunnel(profil))
-        resultat.update(pieces=pieces, piece=choix["zone"] if choix else "Salon",
+        resultat.update(pieces=pieces, piece=choix["zone"] if choix else "",
+                        zones_alexa=zones_actives(profil), synchronise="zones_alexa" in profil,
                         plafond=choix["plafond"] if choix else 5,
                         restauration=bool(profil.get("temporaire") and not actif),
-                        automatique=bool(natif or profil.get("pieces")),
+                        automatique=bool(pieces and (natif or profil.get("pieces"))),
                         routage=bool(actif and resultat["etat"] == "connecté" and profil.get("temporaire")))
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
-        service = MusicAssistant(resultat["adresse"], profil["jeton"], delai=4)
+        service = MusicAssistant(resultat["adresse"], profil["jeton"], delai=12 if detecter or groupe else 4)
         service.verifier_serveur(profil["serveur"])
         resultat["serveur"] = True
         sources = service("providers", provider_type="music")
         resultat["acces"] = True
         resultat["qobuz"] = any(s.get("instance_id") == profil["qobuz"] and s.get("domain") == "qobuz"
                                 and s.get("available") for s in sources)
-        _lecture(resultat, service, profil)
+        if detecter:
+            # Ne jamais ajouter une sortie à une pièce sans l’accord du foyer.
+            try:
+                affectes = {p["cle"] for p in pieces}
+                appareils = inventaire(service, profil)["enceintes"]
+                resultat["a_associer"] = sum(1 for e in appareils if e["cle"] not in affectes
+                                             and e["cle"] != "pc" and e["disponible"])
+            except (ErreurPC, Refus):
+                pass
+        if not choix:
+            raise Refus("Choisissez un lecteur dans Pièces pour commencer.")
+        _lecture(resultat, service, profil, groupe)
         resultat["connecte"] = bool(resultat["routage"] and resultat["lecteur"] and resultat["qobuz"])
     except (ErreurPC, Refus) as exc:
         resultat["message"] = str(exc)
@@ -223,16 +248,25 @@ def commande(requete):
         champ = "niveau" if operation == "Volume" else "recherche"
         intention["slots"] = {champ: {"value": valeur}}
     profil = charger_profil()
-    if zone != "Salon" and not any(p["zone"] == zone for p in resume_pieces(profil)):
-        raise Refus("Affectez d’abord un lecteur à cette pièce.")
-    service = MusicAssistant(profil["adresse"], profil["jeton"])
+    zones = requete.get("zones", [zone])
+    groupe = requete.get("groupe", False)
+    noms = {p["zone"] for p in resume_pieces(profil)}
+    if (not isinstance(zones, list) or not zones or not all(isinstance(z, str) and z in noms for z in zones)
+            or len(zones) != len(set(zones)) or type(groupe) is not bool or (groupe and len(zones) < 2)):
+        raise Refus("Choisissez des pièces distinctes avec un lecteur associé.")
+    service = (MusicAssistant(profil["adresse"], profil["jeton"], delai=35) if len(zones) > 1
+               else MusicAssistant(profil["adresse"], profil["jeton"]))
     service.verifier_serveur(profil["serveur"])
     if action == "rechercher":
         fiches = [dict(_fiche(piste), cle=cle) for cle, piste in
                   resultats_qobuz(service, profil["qobuz"], MEDIA[operation], valeur)]
         return dict(ok=True, resultats=fiches, message="" if fiches else "Aucun résultat disponible sur Qobuz.")
     if "pieces" in profil:
-        message = commande_piece(service, profil, intention, selection=selection)
+        if groupe:
+            from groupes_pc import commande_groupe
+            message = commande_groupe(service, profil, intention, zones, selection=selection)
+        else:
+            message = commande_pieces(service, profil, intention, zones, selection=selection)
         return dict(ok=True, message=message)
     natif = profil.get("natif")
     if not natif and not profil.get("lecteur"):
@@ -281,7 +315,10 @@ def bilan():
                       "La recherche répond sans titre lisible pour cet exemple. Essayez un autre titre.")
         else:
             noter("Qobuz", False, "Reconnectez la source Qobuz associée dans Music Assistant.")
-        for piece in resume_pieces(profil):
+        pieces = resume_pieces(profil)
+        if not pieces:
+            noter("Pièces", False, "Associez au moins un lecteur dans Pièces.")
+        for piece in pieces:
             plafond = piece["plafond"]
             try:
                 joueur = _joueur(service, profil, piece["zone"])
@@ -298,6 +335,10 @@ def bilan():
         noter("Tunnel et Alexa", lie, ("Adresse fixe. " if fixe else "Adresse temporaire. ") +
               ("Ouverture confirmée par le simulateur pour cette connexion." if lie else
                "Démarrez le relais et attendez la confirmation d’Amazon."))
+        vocales = zones_actives(profil)
+        if pieces and (not vocales or "modele_alexa" in profil or len(vocales) != len(pieces)):
+            noter("Commandes Alexa", bool(vocales),
+                  f"{len(vocales)} pièce(s) commandable(s) sur {len(pieces)}. Vérifiez la sélection dans Commandes Alexa.")
     pret = all(c["ok"] for c in controles)
     return dict(ok=True, pret=pret, controles=controles,
                 message="Contrôles terminés. Confirmez le son dans chaque pièce." if pret else
@@ -309,25 +350,43 @@ def executer(requete):
         raise Refus("Requête invalide.")
     action = requete.get("action")
     if action == "etat":
-        return etat(requete.get("adresse", ""), requete.get("piece", "Salon"))
+        groupe = requete.get("zones", []) if requete.get("groupe") is True else None
+        return etat(requete.get("adresse", ""), requete.get("piece", "Salon"),
+                    groupe=groupe, detecter=requete.get("detecter") is True)
+    if action == "importer_zones":
+        profil = charger_profil()
+        if requete.get("par_jeton") and requete.get("adresse") != profil["adresse"]:
+            raise Refus("Le serveur a changé. Vérifiez le foyer avant de reprendre l’import.")
+        zones = importer_zones(profil, requete.get("saisie"), requete.get("port", 80),
+                               par_jeton=requete.get("par_jeton", False))
+        return dict(ok=True, zones=zones, message="" if zones else "Aucune pièce trouvée dans Home Assistant.")
     if action == "bilan":
         return bilan()
     if action == "enceintes":
         profil = charger_profil()
         return dict(ok=True, message="", **inventaire(_service(profil), profil))
-    if action in ("pieces", "tunnel"):
+    if action in ("pieces", "tunnel", "synchroniser"):
         with verrou(modifier=True) as libre:
             if not libre:
                 raise Refus("Arrêtez le relais avant de modifier cette configuration.")
             profil = charger_profil()
+            if action == "synchroniser":
+                from assistant_alexa import synchroniser
+                if profil.get("temporaire"):
+                    raise Refus("Restaurez la destination Alexa avant la synchronisation.")
+                return synchroniser(profil, requete.get("zones"))
             if action == "tunnel":
                 resultat = configurer_tunnel(profil, requete.get("fixe"), requete.get("hote", ""),
                                              requete.get("jeton", ""))
                 return dict(ok=True, message="Configuration enregistrée. Démarrez le relais.", **resultat)
+            if profil.get("temporaire"):
+                raise Refus("Restaurez la destination Alexa avant de modifier les pièces.")
             modifie = configurer_pieces(_service(profil), profil, requete.get("pieces"))
             pieces = resume_pieces(modifie)
             enregistrer_profil(modifie)
-            return dict(ok=True, pieces=pieces, message="Pièces enregistrées. Démarrez le relais.")
+            message = ("Pièces enregistrées. Vérifiez les noms à synchroniser dans Commandes Alexa."
+                       if pieces else "Toutes les pièces ont été retirées. Les lecteurs restent dans Music Assistant.")
+            return dict(ok=True, pieces=pieces, message=message)
     if action == "sorties":
         choix = sorties()
         return dict(ok=True, sorties=choix, message="" if choix else "Aucune sortie DirectSound disponible.")
@@ -355,6 +414,9 @@ def executer(requete):
                     raise Refus("La skill possède déjà un service personnalisé. Aucun changement.")
                 profil.pop("compte", None)
                 profil.pop("origine", None)
+                profil.pop("zones_alexa", None)
+                profil.pop("modele_alexa", None)
+                profil.pop("tentative_alexa", None)
                 enregistrer_profil(dict(profil, skill=skill))
                 return dict(ok=True, message="Skill modifiée. Relancez le relais pour vérifier son compte.")
         if not isinstance(requete.get("adresse"), str):
@@ -376,8 +438,8 @@ def executer(requete):
         refus = "Vérifiez la restauration de la destination Alexa."
     else:
         profil = charger_profil()
-        if not (profil.get("natif") or profil.get("pieces") or profil.get("lecteur")):
-            raise Refus("Choisissez une sortie du PC ou affectez une enceinte au salon avant de démarrer.")
+        if not resume_pieces(profil):
+            raise Refus("Affectez au moins un lecteur à une pièce avant de démarrer.")
         args = ["--automatique"] if profil.get("natif") or profil.get("pieces") else []
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         enfant = subprocess.Popen(_lanceur(*args), cwd=RACINE, stdin=subprocess.DEVNULL,
@@ -397,7 +459,7 @@ def executer(requete):
 
 def repondre(ligne):
     try:
-        if len(ligne) > 16384:
+        if len(ligne) > MAX_REQUETE:
             raise Refus("Requête trop longue.")
         return executer(json.loads(ligne.decode("utf-8-sig")))
     except (Refus, ErreurPC) as erreur:
@@ -409,6 +471,6 @@ def repondre(ligne):
 
 
 if __name__ == "__main__":
-    ligne = sys.stdin.buffer.readline(16385)
+    ligne = sys.stdin.buffer.readline(MAX_REQUETE + 1)
     resultat = json.dumps(repondre(ligne), ensure_ascii=False, allow_nan=False)
     sys.stdout.buffer.write((resultat + "\n").encode("utf-8", "replace"))

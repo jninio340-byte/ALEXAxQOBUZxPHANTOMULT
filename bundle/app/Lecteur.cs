@@ -11,56 +11,17 @@ namespace StudioMaison
 {
     internal sealed partial class Bureau
     {
-        private string pieceActive="Salon";
-        private Etat Piece(string zone) {
-            return etat.Liste("pieces").OfType<IDictionary<string,object>>()
-                .Select(p=>new Etat(p)).FirstOrDefault(p=>p.Lire("zone")==zone);
-        }
         private string SortiePiece() {
+            if(groupeLecteur)return etat.Lire("nomGroupe").Length>0?etat.Lire("nomGroupe"):"File commune";
             var p=Piece(pieceActive);
-            if(p!=null && p.Lire("cle")!="pc")return p.Lire("nom");
+            if(p==null)return "Aucun lecteur associé";
+            if(p.Lire("cle")!="pc")return p.Lire("nom");
             return etat.Oui("natif")||etat.Oui("lecteur") ? Sortie() : "Aucun lecteur associé";
         }
         private int Plafond() {
             int n=(int)etat.Nombre("plafond",5);
             var p=Piece(pieceActive);
             return Math.Max(1,Math.Min(p==null||p.Lire("cle")=="pc"?5:15,n));
-        }
-        private void ChoisirPiece(string zone) {
-            if(occupe||zone==pieceActive||!(zone=="Salon"||zone=="Cuisine"))return;
-            if(Piece(zone)==null){Afficher("Associez d’abord un lecteur dans Pièces.",true);return;}
-            _=ActionLocale("Vérification du lecteur…",()=>service.Appel("etat",new {adresse,piece=zone},25),r=>{
-                if(!r.Oui("ok"))return;
-                if(r.Lire("piece")!=zone){
-                    Afficher("Cette pièce est indisponible. Vérifiez son association dans Pièces.",true);
-                    return;
-                }
-                pieceActive=zone;
-                ChangerEtat(r);
-            },false);
-        }
-        private UIElement SelecteurPiece() {
-            Button Option(string zone) {
-                var b=Bouton(zone,()=>ChoisirPiece(zone));
-                b.Padding=M(17,7,17,7);b.MinHeight=35;b.BorderThickness=new Thickness(0);
-                ToolTipService.SetShowOnDisabled(b,true);
-                actualiserVue+=()=>{
-                    bool actif=pieceActive==zone;
-                    var p=Piece(zone);
-                    b.IsEnabled=p!=null||zone=="Salon";
-                    b.Background=actif?B(Vert):Brushes.Transparent;
-                    b.Foreground=actif?Brushes.White:B(Encre);
-                    b.ToolTip=p!=null?p.Lire("nom"):"Associez un lecteur dans Pièces.";
-                    AutomationProperties.SetItemStatus(b,actif?"Pièce sélectionnée":"");
-                };
-                return b;
-            }
-            var choix=Boite(H(Option("Salon"),Trou(2),Option("Cuisine")),"White",12,4);
-            var sortie=Ligne("",14,Gris,500);
-            actualiserVue+=()=>{sortie.Text=SortiePiece();sortie.ToolTip=sortie.Text;};
-            var g=Colonnes(0,15,-1,10,0);
-            Placer(g,choix);Placer(g,sortie,2);Placer(g,Lien("Gérer les pièces",()=>Aller(5),"settings"),4);
-            return g;
         }
         private string Sortie() {
             string s=etat.Lire("sortie");
@@ -77,15 +38,21 @@ namespace StudioMaison
         }
         private void Envoyer(string operation,string valeur="") {
             if(occupe)return;
-            string intention=operation+pieceActive;
-            _=ActionLocale("Envoi de la commande au lecteur…",()=>service.Appel("commande",new {intention,valeur}),
-                r=>{if(r.Oui("ok"))Effacer();});
+            if(Piece(pieceActive)==null){Afficher("Choisissez une sortie dans Pièces.",true);return;}
+            // Le nom d’intention désigne l’opération. Seule la liste explicite choisit les pièces.
+            string intention=operation+"Salon";
+            bool volume=operation=="Volume"||operation=="Monter"||operation=="Baisser";
+            if(groupeLecteur&&volume){Afficher("Réglez chaque enceinte dans Music Assistant.",true);return;}
+            string[] zones=volume?new[]{pieceActive}:Destinations();
+            _=ActionLocale("Envoi de la commande…",()=>service.Appel("commande",new {intention,valeur,zones,groupe=groupeLecteur},45),
+                r=>{if(r.Oui("ok")&&zones.Length==1)Effacer();});
         }
         private void Jouer() {
             switch(etat.Lire("lecture")){
                 case "playing":Envoyer("Pause");break;
                 case "paused":Envoyer("Reprendre");break;
                 default:
+                    if(autresPieces.Count>0&&(!groupeLecteur||!etat.Oui("lecteur"))){Envoyer("Pause");break;}
                     if(!etat.Oui("lecteur")){if(etat.Oui("profil"))Aller(5);else Etape(0);}
                     else if(etat.Lire("titre").Length>0){
                         texteRecherche=etat.Lire("titre").Split('(')[0].Trim();
@@ -113,7 +80,9 @@ namespace StudioMaison
             var ligne=Duo(H(avant,lecture,suite,Trou(4),stop),volume,8);
             var barre=Colonnes(-1,-1);barre.Height=4;barre.Background=B("#3B7168");
             var lu=Boite(null,"#ABF2D1",3,0,false);Placer(barre,lu);
-            var pile=P(Duo(H(I("marque",16,"#A6F3D0"),Trou(8),tag),horodatage),Trou(0,compact?7:13),morceau,Trou(0,3),artiste,Trou(0,compact?10:17),barre,Trou(0,compact?9:15),ligne);
+            var statut=Colonnes(16,8,-1,10,0);
+            Placer(statut,I("marque",16,"#A6F3D0"));Placer(statut,tag,2);Placer(statut,horodatage,4);
+            var pile=P(statut,Trou(0,compact?7:13),morceau,Trou(0,3),artiste,Trou(0,compact?10:17),barre,Trou(0,compact?9:15),ligne);
             pile.VerticalAlignment=VerticalAlignment.Center;Placer(g,pile,2);
             var carte=Boite(g,"#064B41",18,compact?20:26,false);
             carte.Background=new LinearGradientBrush(Color.FromRgb(8,53,49),Color.FromRgb(0,100,81),24);
@@ -122,22 +91,34 @@ namespace StudioMaison
                 string lectureEtat=etat.Lire("lecture");
                 bool enCours=lectureEtat=="playing", enPause=lectureEtat=="paused";
                 int v=(int)etat.Nombre("volume",-1),max=Plafond();
-                tag.Text=pieceActive+"   ·   "+(!actif?"Lecteur indisponible":enCours?"En lecture":enPause?"En pause":"Au repos")
-                    +(actif?"   ·   Plafond "+max+" %":"");
-                volume.ToolTip="Plafond du lecteur à "+max+" %";
+                tag.Text=(groupeLecteur?SortiePiece():pieceActive.Length==0?"Aucune pièce":pieceActive)+"   ·   "+(!actif?"Lecteur indisponible":enCours?"En lecture":enPause?"En pause":"Au repos")
+                    +(actif&&!groupeLecteur?"   ·   Plafond "+max+" %":"");
+                tag.ToolTip=tag.Text;
+                volume.ToolTip=groupeLecteur?"Niveau le plus élevé parmi les enceintes du groupe":pieceActive+"  ·  Plafond du lecteur à "+max+" %";
                 morceau.Text=etat.Lire("titre").Length>0?etat.Lire("titre"):actif?"Choisissez votre musique":"Connectez votre lecteur";
                 morceau.ToolTip=morceau.Text;
                 artiste.Text=String.Join("  ·  ",new[]{etat.Lire("artiste"),etat.Lire("album")}.Where(s=>s.Length>0));
-                if(actif&&(v>max||v<0))artiste.Text=v>max?"Baissez le volume à "+max+" % ou moins avant de lire un titre.":"Vérifiez le volume du lecteur dans Music Assistant.";
+                if(actif&&!groupeLecteur&&(v>max||v<0))artiste.Text=v>max?"Baissez le volume à "+max+" % ou moins avant de lire un titre.":"Vérifiez le volume du lecteur dans Music Assistant.";
+                if(groupeLecteur&&!actif)artiste.Text=etat.Lire("message");
                 if(artiste.Text.Length==0)artiste.Text=actif?SortiePiece():"Vérifiez le lecteur dans Pièces pour écouter Qobuz.";
                 artiste.ToolTip=artiste.Text;
-                niveau.Text=v<0?"—":v+" %";
-                moins.IsEnabled=actif&&v>0;plus.IsEnabled=actif&&v>=0&&v<max;
-                lecture.Content=I(enCours?"pause":"play",21,"#073D34");
-                lecture.ToolTip=enCours?"Pause":enPause?"Reprendre":"Choisir une musique";
+                niveau.Text=v<0?"—":(groupeLecteur?"Max. ":"")+v+" %";
+                moins.Visibility=plus.Visibility=groupeLecteur?Visibility.Collapsed:Visibility.Visible;
+                moins.IsEnabled=!groupeLecteur&&actif&&v>0;plus.IsEnabled=!groupeLecteur&&actif&&v>=0&&v<max;
+                bool multi=autresPieces.Count>0;
+                string cible=multi?" dans les "+(autresPieces.Count+1)+" pièces":"";
+                bool pause=enCours||(multi&&!enPause&&(!groupeLecteur||!actif));
+                lecture.Content=I(pause?"pause":"play",21,"#073D34");
+                lecture.ToolTip=pause?"Pause"+cible:enPause?"Reprendre"+cible:"Choisir une musique";
                 AutomationProperties.SetName(lecture,lecture.ToolTip.ToString());
-                stop.IsEnabled=actif&&(enCours||enPause);
-                avant.IsEnabled=suite.IsEnabled=stop.IsEnabled&&v>=0&&v<=max;
+                stop.ToolTip="Arrêter la musique"+cible;
+                AutomationProperties.SetName(stop,stop.ToolTip.ToString());
+                moins.ToolTip="Baisser le volume de la pièce "+pieceActive;
+                plus.ToolTip="Monter le volume de la pièce "+pieceActive;
+                AutomationProperties.SetName(moins,moins.ToolTip.ToString());
+                AutomationProperties.SetName(plus,plus.ToolTip.ToString());
+                stop.IsEnabled=multi||(actif&&(enCours||enPause));
+                avant.IsEnabled=suite.IsEnabled=actif&&(enCours||enPause)&&(groupeLecteur||(v>=0&&v<=max));
                 double duree=etat.Nombre("duree"),position=etat.Nombre("position");
                 double ratio=duree>0?Math.Min(1,Math.Max(0,position/duree)):0;
                 barre.ColumnDefinitions[0].Width=new GridLength(ratio,GridUnitType.Star);
@@ -163,8 +144,11 @@ namespace StudioMaison
                 Trou(0,13),
                 Composant("server","Music Assistant",()=>etat.Oui("serveur")?"Serveur du foyer":"Vérifiez la machine virtuelle et le réseau",()=>etat.Oui("serveur"),()=>etat.Oui("serveur")?"Accessible":"Hors ligne"),
                 Composant("note","Qobuz",()=>etat.Oui("qobuz")?"Catalogue de musique":"Connectez le compte dans Music Assistant",()=>etat.Oui("qobuz"),()=>etat.Oui("qobuz")?"Connecté":"À connecter"),
-                Composant("speaker","Sortie audio",()=>pieceActive+"  ·  "+SortiePiece(),()=>etat.Oui("lecteur"),()=>etat.Oui("lecteur")?"Disponible":"Indisponible"),
-                Composant("mic","Alexa",()=>Piece("Cuisine")==null?"Studio Maison  ·  Salon":"Studio Maison  ·  Salon et cuisine",()=>etat.Oui("connecte"),Phase,false)
+                Composant("speaker","Sortie audio",()=>pieceActive.Length>0?pieceActive+"  ·  "+SortiePiece():SortiePiece(),()=>etat.Oui("lecteur"),()=>etat.Oui("lecteur")?"Disponible":"Indisponible"),
+                Composant("mic","Alexa",()=>{
+                    int n=etat.Liste("zones_alexa").Count();
+                    return n==0?"Vérifiez les pièces dans Commandes Alexa":"Studio Maison  ·  "+n+(n==1?" pièce configurée":" pièces configurées");
+                },()=>etat.Oui("routage"),Phase,false)
             ),"White",15,21);
         }
         private UIElement Accueil(){
@@ -172,7 +156,7 @@ namespace StudioMaison
             Placer(boutons,Bouton("Chercher sur Qobuz",()=>Aller(1),true,"search"));
             Placer(boutons,Bouton("Music Assistant",()=>AccueilMA(false),false,"open"),2);
             Placer(boutons,Bouton("Console Alexa",ConsoleAlexa,false,"open"),4);
-            return P(CarteLecture(),Trou(0,16),boutons,Trou(0,19),EtatSysteme());
+            return P(SelecteurPiece(),Trou(0,13),CarteLecture(),Trou(0,16),boutons,Trou(0,19),EtatSysteme());
         }
         private StackPanel listeResultats;
         private ComboBox typeRecherche;
@@ -195,8 +179,10 @@ namespace StudioMaison
         private void Rechercher(){
             if(String.IsNullOrWhiteSpace(texteRecherche)) {Afficher("Saisissez un nom ou un titre.",true);recherche.Focus();return;}
             if(!etat.Oui("qobuz")) { Afficher("Connectez d’abord Qobuz dans la rubrique Installation.",true);return; }
-            string intention=categorie+pieceActive,valeur=texteRecherche.Trim();
-            _=ActionLocale("Recherche sur Qobuz…",()=>service.Appel("rechercher",new {intention,valeur}),r=>{
+            string[] zones=Destinations();
+            if(zones.Length==0){Afficher("Choisissez d’abord une sortie dans Pièces.",true);return;}
+            string intention=categorie+"Salon",valeur=texteRecherche.Trim();
+            _=ActionLocale("Recherche sur Qobuz…",()=>service.Appel("rechercher",new {intention,valeur,zones,groupe=groupeLecteur}),r=>{
                 derniersResultats=r;typeResultat=categorie;rechercheResultat=valeur;
                 if(r.Oui("ok"))Effacer();Resultats();
             },false);
@@ -204,7 +190,7 @@ namespace StudioMaison
         private void Resultats(){
             listeResultats.Children.Clear();
             if(derniersResultats==null) {
-                listeResultats.Children.Add(Aide("Écouter remplace la file de la pièce sélectionnée. Changer de pièce ne déplace pas la musique en cours."));
+                listeResultats.Children.Add(Aide("Écouter remplace la file de chaque pièce sélectionnée. Changer la sélection laisse les lectures en cours."));
                 return;
             }
             if(!derniersResultats.Oui("ok"))return;
@@ -218,12 +204,14 @@ namespace StudioMaison
                 listeResultats.Children.Add(Filet());listeResultats.Children.Add(section);n++;
             }
             if(n==0)listeResultats.Children.Add(T("Aucun résultat disponible. Essayez un autre nom.",14,Gris));
-            else listeResultats.Children.Insert(0,T(n+" résultat"+(n>1?"s":"")+" pour « "+rechercheResultat+" »  ·  Écouter remplacera la file de la pièce sélectionnée.",13,Gris,500));
+            else listeResultats.Children.Insert(0,T(n+" résultat"+(n>1?"s":"")+" pour « "+rechercheResultat+" »  ·  Écouter remplacera la file de chaque pièce sélectionnée.",13,Gris,500));
         }
         private void Choisir(string cle){
-            if(!etat.Oui("lecteur")){Afficher("Le lecteur est indisponible. Vérifiez la sortie dans Pièces.",true);return;}
-            string intention=typeResultat+pieceActive;
-            _=ActionLocale("Ouverture du morceau…",()=>service.Appel("choisir",new {intention,valeur=rechercheResultat,cle}),r=>{
+            if(!groupeLecteur&&!etat.Oui("lecteur")){Afficher("Le lecteur est indisponible. Vérifiez la sortie dans Pièces.",true);return;}
+            string[] zones=Destinations();
+            if(zones.Length==0){Afficher("Choisissez d’abord une sortie dans Pièces.",true);return;}
+            string intention=typeResultat+"Salon";
+            _=ActionLocale("Ouverture du morceau…",()=>service.Appel("choisir",new {intention,valeur=rechercheResultat,cle,zones,groupe=groupeLecteur},45),r=>{
                 if(r.Oui("ok"))defilement.ScrollToTop();
             });
         }

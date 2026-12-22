@@ -122,6 +122,12 @@ socket.socket.connect = socket.getaddrinfo = hors_ligne
 import acces_pc, alexa_console, alexa_pc, assistant_alexa, bureau, connexion_pc, console_pc
 import controle_pc, lambda_function, processus_pc, sendspin_pc, simulateur, simulation, surveillance_pc
 import pieces_pc, tunnel_pc
+import modele_pieces, groupes_pc, zones_ha
+zones = zones_ha.importer_zones({},'["Salon","Cuisine","Bureau"]')
+assert zones == ["Bureau","Cuisine","Salon"]
+assert len(modele_pieces.generer(zones)["interactionModel"]["languageModel"]["intents"]) == 41
+assert modele_pieces.exemple("Bureau").startswith("joue au bureau")
+assert callable(groupes_pc.commande_groupe)
 assert tunnel_pc.etat_tunnel({}) == {"fixe": False, "hote": ""}
 assert bureau.executer({"action":"bilan"})["pret"] is False
 app = Path.cwd()
@@ -205,6 +211,7 @@ Write-Output 'OK'
         Write-Output ("Inventaire et bilan silencieux du foyer. {0} pièce(s), {1} contrôles, résultat des services {2}." -f $inventaire['pieces'].Count,$bilan['controles'].Count,$bilan['pret'])
         $argsRecherche = [Collections.Generic.Dictionary[string,object]]::new()
         $argsRecherche.Add('intention','TitreSalon')
+        $argsRecherche.Add('zones',[string[]]@($courant['piece']))
         $argsRecherche.Add('valeur','get lucky daft punk')
         $catalogue = $appel.Invoke($client,[object[]]@('rechercher',$argsRecherche,30,$false)).GetAwaiter().GetResult()
         if (-not $catalogue['ok'] -or -not $catalogue['resultats'].Count) { throw 'Recherche du bureau sans résultat.' }
