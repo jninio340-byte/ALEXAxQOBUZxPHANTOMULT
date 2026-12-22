@@ -1,13 +1,15 @@
 # Commander Qobuz depuis la console Alexa
 
-**Avec [Studio Maison 1.2 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
+**Avec [Studio Maison 1.3 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
+
+**Après la mise à jour, synchronisez les pièces au moins une fois avec la version 1.3**, même si leurs noms n’ont pas changé. Cette opération envoie les nouvelles formulations à Amazon. Tant que vous utilisez l’ancien modèle, « coupe le son au salon » peut être compris comme une hausse du volume et « stop au salon » comme une reprise. Pour arrêter la lecture au salon, dites « arrête la musique au salon ».
 
 | Choix dans l’EXE | Fonctionnement du relais |
 | --- | --- |
 | **Audio** | Associez la sortie du PC pour écouter avec le lecteur Sendspin autonome. Sur une installation existante sans affectation, « salon » continue de désigner le PC. |
 | [**Pièces**](BUREAU.md#enceintes-du-foyer) | Laissez la page ouverte pour actualiser les lecteurs toutes les 15 secondes. Ajoutez, renommez ou retirez vos pièces. Vous pouvez [reprendre leurs noms depuis Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Associez un lecteur individuel identifiable et réglable par pièce. Le PC peut servir dans une seule pièce, ou dans aucune. |
-| [**Commandes Alexa**](BUREAU.md#commandes-alexa) | Synchronisez les pièces que vous souhaitez nommer dans la skill de développement. Une demande Alexa cible une pièce. |
-| [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces) | Choisissez une ou plusieurs pièces dans l’EXE. Le volume se règle individuellement. La sélection multiple ne modifie pas les destinations d’Alexa. Le transfert de file reste réservé au pilote Lambda. |
+| [**Commandes Alexa**](BUREAU.md#commandes-alexa) | Synchronisez les pièces vocales avec la skill de développement. Vérifiez la reconnaissance avec **Tester les phrases**. |
+| [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces) | Choisissez une ou plusieurs pièces dans l’EXE. Les [options de lecture](BUREAU.md#commandes-de-lecture) et les réglages de volume concernent une pièce à la fois. La sélection du lecteur est indépendante des destinations vocales. |
 | [**Tunnel Alexa**](BUREAU.md#tunnel-alexa) | Conservez le tunnel rapide à adresse variable ou configurez un tunnel nommé avec le domaine et le jeton du foyer. Seul le relais reçoit les requêtes d’Alexa. |
 | [**Diagnostic**](BUREAU.md#vérifications-finales) | Relancez le bilan silencieux de fin d’installation. Il vérifie le serveur, la recherche Qobuz, les lecteurs et volumes, le dernier contrôle de routage Alexa de cette connexion et le démarrage Windows. Confirmez ensuite le son en lançant un titre dans chaque pièce à tour de rôle. |
 
@@ -17,9 +19,10 @@ Les scripts et les fichiers `.cmd` de ce guide concernent la copie de développe
 
 1. Dans **Réglages**, arrêtez le relais. Dans **Pièces**, vérifiez les noms, les lecteurs et les plafonds, puis cliquez sur **Enregistrer les pièces**.
 2. Ouvrez **Commandes Alexa**. Cochez les pièces que vous voulez commander à la voix, cliquez sur **Synchroniser la sélection** et confirmez l’envoi à la skill **Studio Maison** du foyer. Le modèle français envoyé à Amazon contient les noms sélectionnés. Choisissez des noms courts et distincts, sans information personnelle.
-3. Attendez la confirmation de la compilation et relancez le relais. Après un ajout, un changement de nom ou un retrait, recommencez la synchronisation pour mettre à jour les phrases reconnues. En cas de modèle personnalisé ou de destination inconnue, vérifiez la skill dans la console avant toute autre intervention.
+3. Attendez la confirmation de la compilation. Après un ajout, un changement de nom ou un retrait, recommencez la synchronisation pour mettre à jour les phrases reconnues. En cas de modèle personnalisé ou de destination inconnue, vérifiez la skill dans la console avant toute autre intervention.
+4. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Le profileur d’Amazon analyse un échantillon de demandes écrites en français. Aucune commande ne part vers un lecteur. Vérifiez l’action, la pièce et le paramètre de chaque écart. Relancez le relais avant les essais dans **Alexa Simulator**.
 
-Choisissez de **1 à 20 pièces** pour le modèle vocal. Cette limite vient des douze commandes musicales par pièce et des cinq intentions intégrées du [modèle Alexa](ALEXA.md#commandes-alexa-de-studio-maison). La liste locale peut dépasser 20 pièces. Les pièces laissées de côté restent utilisables depuis **Lecteur Qobuz**.
+Choisissez de **1 à 20 pièces** pour le [modèle vocal](ALEXA.md#commandes-alexa-de-studio-maison). La liste locale peut dépasser 20 pièces. Les pièces laissées de côté restent utilisables depuis **Lecteur Qobuz**.
 
 ## Utiliser le PC déjà associé
 
@@ -40,7 +43,35 @@ Après une commande musicale, la conversation se termine. Pour envoyer une autre
 | Cuisine, si configurée | demande à studio maison de jouer dans la cuisine le titre get lucky daft punk |
 | Arrêt en cuisine | demande à studio maison d’arrêter la musique dans la cuisine |
 
-**« Stop » seul ferme le dialogue.** Pour couper la musique, nommez la pièce. Le relais refuse de démarrer la lecture si le volume est inconnu ou dépasse le plafond de la pièce. Le [plafond](BUREAU.md#réglages-disponibles) est initialement de **5 %**, réglable de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Il agit sur les commandes du lecteur émises par le projet. Vérifiez séparément le niveau de Windows, de l’amplificateur et de l’enceinte.
+**« Stop » seul ferme le dialogue.** Pour arrêter la musique, nommez la pièce. Le relais refuse de démarrer la lecture si le volume est inconnu ou dépasse le plafond de la pièce. Le [plafond](BUREAU.md#réglages-disponibles) est initialement de **5 %**, réglable de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Il agit sur les commandes du lecteur émises par le projet. Vérifiez séparément le niveau de Windows, de l’amplificateur et de l’enceinte.
+
+## Utiliser les commandes de la version 1.3
+
+Ouvrez **Commandes Alexa → Voir les exemples** pour retrouver les phrases du foyer. Après « ouvre studio maison », essayez une phrase à la fois. Ces exemples supposent que le salon et la cuisine sont synchronisés.
+
+| Exemple à dire | Effet attendu |
+| --- | --- |
+| « Mets du Daft Punk au salon » | Recherche de l’artiste sur la source Qobuz associée. |
+| « Mets en pause dans le salon » puis, après réouverture, « relance la musique au salon » | Pause, puis reprise de la file en pause. |
+| « Coupe le son au salon » ou « remets le son au salon » | Activation ou retrait de la sourdine si le lecteur le permet. Si le volume passe à zéro, demandez un niveau précis et faible pour le rétablir. |
+| « Quel est le titre en cours au salon » | Titre et artiste disponibles pour le morceau Qobuz en lecture ou en pause. |
+| « Active la lecture aléatoire au salon » ou « désactive la lecture aléatoire au salon » | Modification de l’ordre des titres de la file Qobuz. |
+| « Répète ce titre au salon », « répète la file au salon » ou « arrête la répétition au salon » | Boucle sur le titre, sur la file entière ou retour à la lecture normale. Pour répéter un album seul, lancez d’abord cet album dans une file dédiée. |
+| « Ajoute au salon le titre Get Lucky » | Ajout du titre à la file sans remplacer la lecture. |
+| « Ajoute ce titre aux favoris au salon » | Ajout du titre courant aux favoris de Music Assistant. Selon vos réglages, cette action peut aussi modifier votre bibliothèque Qobuz. |
+| « Arrête la musique dans dix minutes au salon » ou « annule la minuterie au salon » | Programmation ou annulation d’un arrêt pour cette pièce. |
+| « Transfère la musique du salon vers la cuisine » | Déplacement de la file Qobuz vers le lecteur libre de la cuisine. Le salon se tait. |
+| « Joue partout le titre Get Lucky » | Diffusion dans toutes les pièces vocales, indépendamment des cases sélectionnées dans le lecteur de l’EXE. |
+
+**Pièce implicite.** Une demande courte comme « titre suivant » reprend la dernière pièce vocale commandée avec succès, ou la seule pièce vocale disponible. Après un transfert, la pièce retenue est celle d’arrivée. Une demande collective ne change pas la pièce mémorisée. Si plusieurs pièces sont possibles et qu’aucune n’est mémorisée, nommez-en une.
+
+**File Qobuz.** Pour ajouter un titre, changer l’ordre ou répéter la lecture, utilisez une file classique composée de titres vérifiables de l’instance Qobuz associée. Quittez le mode dynamique de Music Assistant. Une file mixte peut bloquer la commande.
+
+**Minuterie.** Demandez de 1 à 180 minutes pendant la lecture de Qobuz. Laissez le PC allumé et le relais automatique 1.3 en marche. À l’échéance, le relais revérifie le lecteur et la provenance de la file. Un changement de source, de pièce ou un arrêt du PC peut empêcher l’arrêt programmé. La minuterie de lecture ne limite pas la durée de la connexion Alexa.
+
+**Transfert.** Les deux lecteurs doivent être distincts, allumés, indépendants et sous leurs plafonds. Le départ doit lire une file de titres Qobuz vérifiables. La destination doit être au repos avec une **file vide**. Une simple pause ne suffit pas. Si nécessaire, conservez vos titres avant de vider la file de destination dans Music Assistant. Évitez les commandes simultanées depuis un autre appareil. Contrôlez les deux lecteurs avant de répéter une demande dont le résultat est incertain.
+
+**Diffusion simultanée.** « Partout » nécessite au moins deux pièces vocales. Le relais utilise le groupe permanent compatible qui correspond exactement aux pièces vocales ou démarre des lectures indépendantes en l’absence de groupe. Les appareils et le compte Qobuz peuvent limiter la diffusion ou la synchronisation. Le lecteur Windows permet de sélectionner un sous-ensemble à la demande. Réglez le volume pièce par pièce. Consultez le [guide de diffusion](BUREAU.md#diffusion-dans-plusieurs-pièces) pour préparer un groupe à membres fixes.
 
 ## Arrêter et reprendre
 
@@ -80,7 +111,7 @@ Receive-CheckedFile 'https://github.com/cloudflare/cloudflared/releases/download
 & "$outils\node_modules\.bin\ask.cmd" configure -p studio-maison
 ```
 
-Autorisez uniquement le compte Amazon développeur propriétaire de la skill. Répondez **Non** à l’association AWS, qui est inutile pour ce mode. Si le profil ASK existe déjà et fonctionne, sautez sa configuration. Vérifiez que le modèle [fr-FR](pilote/fr-FR.json) est compilé et le mode Test activé. Le point d’entrée initial attendu est celui du modèle Amazon `ReflectorTemplateSkill`. Le lanceur refuse une destination personnalisée ou plusieurs régions.
+Autorisez uniquement le compte Amazon développeur propriétaire de la skill. Répondez **Non** à l’association AWS, qui est inutile pour ce mode. Si le profil ASK existe déjà et fonctionne, sautez sa configuration. Pour le parcours historique depuis les sources, vérifiez que le [modèle du kit](pilote/fr-FR.json) est compilé et le mode Test activé. Pour l’EXE 1.3, utilisez **Synchroniser la sélection** et laissez en place le modèle personnalisé du foyer. Le point d’entrée initial attendu est celui du modèle Amazon `ReflectorTemplateSkill`. Le lanceur refuse une destination personnalisée ou plusieurs régions.
 
 Pour l’association historique par la commande `--connecter` ci-dessous, activez un seul lecteur Web Sendspin et une seule instance Qobuz. Dans Music Assistant, vérifiez que le lecteur est bien celui du PC voulu. Cette opération remplace l’association locale. Si l’EXE a déjà configuré ce foyer, utilisez ses réglages pour toute modification. Le Skill ID est accessible dans la liste des skills Amazon. L’adresse IPv4 est celle de la VM, sans port ni préfixe.
 
@@ -111,6 +142,7 @@ Le démarrage est installé pour ce compte uniquement, sans mot de passe enregis
 - Le [tunnel rapide Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) ou le [tunnel nommé](https://developers.cloudflare.com/tunnel/get-started/) fait transiter les requêtes de la skill et leurs identifiants techniques. Pour un tunnel nommé, dédiez un nom d’hôte à ce foyer et indiquez comme unique origine HTTP `http://127.0.0.1:17831`. Gardez les interfaces Home Assistant et Music Assistant sur le réseau local.
 - Le [relais](pilote/relais_pc.js) utilise les vérificateurs de signature et d’horodatage du SDK Amazon, limite la taille des requêtes et filtre la skill, la langue et le compte. Les doublons sont neutralisés en mémoire. Le [contrôleur](pilote/controle_pc.py) vérifie le lecteur et limite la recherche à l’instance Qobuz associée.
 - La [connexion](pilote/connexion_pc.py) utilise le flux de connexion Home Assistant de Music Assistant. Le profil protégé par DPAPI dans la session Windows contient les jetons Music Assistant et, le cas échéant, Cloudflare, l’identité du serveur, les lecteurs, l’empreinte du compte Alexa et la destination à restaurer. ASK CLI gère ses propres accès dans `%USERPROFILE%\.ask`. Ne copiez aucun de ces fichiers dans Git ni dans un autre foyer.
+- La [mémoire du relais](pilote/memoire_pc.py) conserve la dernière pièce et les minuteries dans un fichier protégé par le compte Windows du foyer. Ces réglages ne sont pas inclus dans l’EXE distribué.
 - L’[API Music Assistant](https://contributors.music-assistant.io/api/) est utilisée en HTTP privé sur le port 8095. Le contrôle de l’identifiant du serveur détecte un changement d’instance. Le transport local exige un réseau de confiance. N’ouvrez aucun port du routeur pour cette méthode.
 - Le relais crée un [jeton d’intégration Music Assistant](https://github.com/music-assistant/server/blob/2.11.1/music_assistant/controllers/webserver/auth.py) de 365 jours pour le compte associé. Il vérifie chaque jour si un renouvellement est nécessaire et le prépare 30 jours avant l’échéance. Il vérifie et enregistre le nouvel accès avant de révoquer son propre ancien jeton. Des droits révoqués, un long arrêt ou une expiration du compte Amazon ou Qobuz peuvent nécessiter une nouvelle authentification.
 - La supervision ne comporte aucune minuterie de session. Avec un tunnel nommé, la première configuration et les changements de destination restent soumis au délai de propagation d’Amazon. Dans les deux modes, le relais Windows fonctionne sans [déploiement Lambda](INSTALLATION.md#3-préparer-laccès-sécurisé-de-ce-foyer).

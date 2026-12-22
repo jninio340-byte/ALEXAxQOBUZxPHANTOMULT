@@ -119,6 +119,7 @@ def _lecture(reponse, service, profil, groupe=None):
     niveau = joueur.get("volume_level")
     lecture = joueur.get("playback_state")
     reponse.update(lecteur=True, volume=niveau if type(niveau) is int and 0 <= niveau <= 100 else -1,
+                   muet=joueur.get("volume_muted") is True,
                    lecture=lecture if lecture in ("playing", "paused") else "idle")
     media = joueur.get("current_media") or {}
     reponse.update(titre=_texte(media.get("title")), artiste=_texte(media.get("artist")),
@@ -130,6 +131,8 @@ def _lecture(reponse, service, profil, groupe=None):
         return
     if not isinstance(file, dict) or file.get("queue_id") != lecteur:
         return
+    reponse.update(aleatoire=file.get("shuffle_enabled") is True,
+                   repetition=file.get("repeat_mode") if file.get("repeat_mode") in ("one", "all") else "off")
     item = file.get("current_item") or {}
     piste = item.get("media_item") or {}
     if not reponse["titre"]:
@@ -176,6 +179,8 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
                 resultat["serveur"] = True
             return resultat
         profil = charger_profil()
+        from commandes_pc import modele_actuel
+        from memoire_pc import minuteries
         natif = profil.get("natif") or {}
         pieces = resume_pieces(profil)
         for p in pieces:
@@ -192,6 +197,11 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
+        resultat["modele_actuel"] = modele_actuel(profil)
+        if resultat["modele_actuel"]:
+            from modele_pieces import exemples_commandes
+            resultat["exemples_commandes"] = exemples_commandes(resultat["zones_alexa"])
+        resultat["minuterie"] = minuteries(profil).get(resultat["piece"], 0)
         service = MusicAssistant(resultat["adresse"], profil["jeton"], delai=12 if detecter or groupe else 4)
         service.verifier_serveur(profil["serveur"])
         resultat["serveur"] = True
@@ -362,6 +372,25 @@ def executer(requete):
         return dict(ok=True, zones=zones, message="" if zones else "Aucune pièce trouvée dans Home Assistant.")
     if action == "bilan":
         return bilan()
+    if action in ("preparer_voix", "tester_voix"):
+        from testeur_vocal import preparer, tester
+        profil = charger_profil()
+        if action == "preparer_voix":
+            return preparer(profil)
+        return tester(profil, requete.get("version"), requete.get("index"))
+    if action == "option":
+        from commandes_pc import option
+        profil = charger_profil()
+        nom = requete.get("operation")
+        valeur = requete.get("valeur", "")
+        cle = requete.get("cle")
+        if nom == "Ajouter" and (not isinstance(cle, str) or not re.fullmatch("[a-f0-9]{64}", cle)):
+            raise Refus("Sélectionnez un titre parmi les résultats Qobuz.")
+        if nom == "Transferer":
+            valeur = requete.get("destination") or valeur
+        service = None if nom == "AnnulerMinuterie" else _service(profil, delai=35)
+        message = option(service, profil, requete.get("zone"), nom, valeur, cle)
+        return dict(ok=True, message=message)
     if action == "enceintes":
         profil = charger_profil()
         return dict(ok=True, message="", **inventaire(_service(profil), profil))

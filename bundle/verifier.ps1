@@ -123,9 +123,13 @@ import acces_pc, alexa_console, alexa_pc, assistant_alexa, bureau, connexion_pc,
 import controle_pc, lambda_function, processus_pc, sendspin_pc, simulateur, simulation, surveillance_pc
 import pieces_pc, tunnel_pc
 import modele_pieces, groupes_pc, zones_ha
+import commandes_pc, lexique_pc, memoire_pc, options_pc, testeur_vocal, transfert_pc
 zones = zones_ha.importer_zones({},'["Salon","Cuisine","Bureau"]')
 assert zones == ["Bureau","Cuisine","Salon"]
-assert len(modele_pieces.generer(zones)["interactionModel"]["languageModel"]["intents"]) == 41
+personnalise = modele_pieces.generer(zones)["interactionModel"]
+assert 0 < testeur_vocal._local(personnalise, zones) <= 250
+assert personnalise["languageModel"]["types"][0]["name"] == "STUDIO_PIECE"
+assert modele_pieces.decoder({"name":"MuetPiece","slots":{"zone":{"value":"bureau"}}}, zones)["action"] == "Muet"
 assert modele_pieces.exemple("Bureau").startswith("joue au bureau")
 assert callable(groupes_pc.commande_groupe)
 assert tunnel_pc.etat_tunnel({}) == {"fixe": False, "hote": ""}

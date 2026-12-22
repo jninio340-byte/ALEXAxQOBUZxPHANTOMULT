@@ -1,16 +1,23 @@
 # Vérifier les commandes françaises dans la console Alexa
 
-**Pour lancer réellement la musique**, suivez le [guide du relais Windows](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours. Les erreurs ci-dessous ont été observées avec le service de démonstration précédent.
+**Pour lancer réellement la musique**, suivez le [guide du relais Windows](ALEXA-PC.md). Le profileur de l’onglet Build vérifie les intentions sans agir sur les lecteurs. L’onglet Test envoie la commande au service configuré. Avec le relais PC actif, « stop » a répondu « À bientôt » et a laissé la musique en cours.
 
 ## Commandes Alexa de Studio Maison
 
-Dans Studio Maison 1.2 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais avant la synchronisation. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez les pièces à commander à la voix, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle à la skill de développement du foyer. Répétez cette opération après un changement de noms. Les noms sélectionnés font partie des phrases envoyées à Amazon.
+Dans Studio Maison 1.3 pour Windows, enregistrez d’abord les [pièces du foyer](BUREAU.md#enceintes-du-foyer). Arrêtez le relais. Ouvrez [**Commandes Alexa**](BUREAU.md#commandes-alexa), cochez de **1 à 20 pièces**, puis cliquez sur **Synchroniser la sélection**. Confirmez l’envoi du modèle français à la skill de développement du foyer. Les noms cochés sont transmis à Amazon. Les autres pièces restent disponibles dans le lecteur Windows.
 
-Le [générateur Windows](pilote/modele_pieces.py) crée douze intentions musicales par pièce et conserve cinq intentions intégrées. Avec la [limite de 250 intentions par skill](https://www.developer.amazon.com/en-US/docs/alexa/custom-skills/create-the-interaction-model-for-your-skill.html), choisissez **jusqu’à 20 pièces** à la fois pour Alexa. Les autres pièces restent disponibles dans l’application Windows.
+**Synchronisez même si vous aviez déjà configuré la version 1.2.** Répétez l’opération après un changement de noms. Le [générateur Windows](pilote/modele_pieces.py) et son [lexique français](pilote/lexique_pc.py) distinguent notamment l’arrêt de la musique, la sourdine et la reprise. Ils combinent les recherches musicales et des commandes communes aux pièces du foyer. Le fichier `fr-FR.json` seul ne contient pas les nouvelles commandes. Ne le recopiez pas par-dessus le modèle synchronisé.
 
-Pour vérifier une nouvelle pièce, par exemple « Bureau », saisissez « joue au bureau le titre la bohème » dans **Build → Evaluate Model → Utterance Profiler** et vérifiez le titre extrait. Une fois la compilation confirmée, redémarrez le relais. Dans **Test → Alexa Simulator**, ouvrez Studio Maison puis répétez la phrase à faible volume. Vérifiez le son dans la pièce nommée et le silence dans les autres. Pour [écouter dans plusieurs pièces](BUREAU.md#diffusion-dans-plusieurs-pièces), utilisez le lecteur de l’EXE.
+### Tester sans musique, puis confirmer le son
 
-**Le reste de cette page décrit le modèle historique salon et cuisine.** Les 182 exemples du kit et les intentions de transfert concernent ce modèle. Son fichier `fr-FR.json` ne contient pas les noms personnalisés. Utilisez une skill de test distincte pour les essais manuels ci-dessous afin de conserver le modèle du foyer.
+1. Après confirmation de la compilation, utilisez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). L’EXE compare le modèle du foyer au brouillon Amazon, vérifie le décodage local et soumet un échantillon de phrases écrites au [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html). Le micro et les enceintes ne sont pas sollicités.
+2. Si le test signale une différence, cliquez sur **Voir les écarts**. Une confusion peut changer l’action, la pièce ou la valeur demandée. Un refus indique que la demande n’a pas produit de commande exploitable. Si une série est interrompue, les phrases restantes sont à tester. Un résultat favorable ne couvre pas toutes les formulations possibles.
+3. Pour vérifier manuellement une variante, ouvrez **Build → Evaluate Model → Utterance Profiler**. Saisissez par exemple « joue au bureau le titre la bohème » sans le nom de la skill. Vérifiez la pièce et le titre identifiés. Pour comparer une sourdine et un arrêt, essayez « coupe le son au salon » et « arrête la musique au salon ». Ne passez à l’écoute qu’après avoir vérifié que la bonne action est sélectionnée.
+4. Redémarrez le relais, réglez le lecteur à faible volume, puis ouvrez **Test → Alexa Simulator**. Saisissez « ouvre studio maison », puis une phrase de **Voir les exemples**. Seules les pièces choisies doivent jouer. Répétez séparément avec un Echo pour tester le microphone et l’invocation vocale.
+
+Consultez les [commandes de la version 1.3](ALEXA-PC.md#utiliser-les-commandes-de-la-version-13) pour distinguer la dernière pièce utilisée, le transfert et la diffusion dans toutes les pièces vocales.
+
+**Le reste de cette page décrit le modèle historique salon et cuisine.** Les 182 exemples du kit concernent ce modèle et son pilote Lambda. Les résultats ci-dessous ont été obtenus avant la version 1.3. Utilisez une skill de test distincte pour les essais manuels ci-dessous afin de conserver le modèle du foyer.
 
 ## Résultats du 21 décembre 2026
 

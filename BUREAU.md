@@ -1,17 +1,19 @@
-# Installer Studio Maison 1.2 sur un PC Windows
+# Installer Studio Maison 1.3 sur un PC Windows
 
-**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.2.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.2.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.2.0)
+**[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.3.0/StudioMaison.exe)** · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.3.0/StudioMaison.exe.sha256) · [Version publiée](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/tag/v1.3.0)
 
 **Écoutez Qobuz sur le PC, sur une enceinte réseau ou dans plusieurs pièces.** Studio Maison installe ses outils, accompagne la création du serveur et relie votre skill Alexa à Music Assistant. Vous validez vos comptes et choisissez où la musique doit sortir. Le navigateur peut ensuite être fermé.
 
 | Votre objectif | Où aller |
 | --- | --- |
-| Mettre à jour la version 1.0 ou 1.1 | [Conserver le foyer existant](#mise-à-jour) |
+| Passer de la 1.0, 1.1 ou 1.2 à la 1.3 | [Conserver le foyer existant](#mise-à-jour) |
 | Préparer un nouveau PC | [Installation en six étapes](#première-installation) |
 | Voir les enceintes Wi-Fi ou Ethernet | [Enceintes du foyer](#enceintes-du-foyer) |
 | Utiliser une adresse Cloudflare fixe | [Tunnel Alexa](#tunnel-alexa) |
 | Récupérer les noms de Home Assistant | [Importer les pièces](#importer-les-pièces-de-home-assistant) |
 | Apprendre les noms de pièces à Alexa | [Commandes Alexa](#commandes-alexa) |
+| Vérifier la reconnaissance sans jouer de musique | [Tester les phrases](#tester-la-reconnaissance) |
+| Couper le son, ajouter un titre ou programmer un arrêt | [Commandes de lecture](#commandes-de-lecture) |
 | Diffuser un titre dans plusieurs pièces | [Sélection et file commune](#diffusion-dans-plusieurs-pièces) |
 | Changer la sortie, le compte ou le démarrage | [Réglages disponibles](#réglages-disponibles) |
 | Vérifier que le foyer est prêt | [Vérifications finales](#vérifications-finales) |
@@ -35,15 +37,16 @@ Dans le dossier de téléchargement, ouvrez PowerShell et exécutez la commande 
 Get-FileHash -Algorithm SHA256 -LiteralPath .\StudioMaison.exe
 ~~~
 
-Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.2.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.2.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
+Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte de la version 1.3.0](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/download/v1.3.0/StudioMaison.exe.sha256), sans tenir compte des majuscules. Si elles diffèrent, ne lancez pas le fichier.
 
 </details>
 
 ## Mise à jour
 
 1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
-2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.2 reprend les pièces et plafonds de la 1.1. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
-3. Dans **Pièces**, vérifiez les lecteurs et ajoutez vos autres pièces. Si les noms ont changé, suivez [Commandes Alexa](#commandes-alexa) avant de relancer le relais. Dans **Réglages**, vérifiez le démarrage et terminez par **Diagnostic → Tester le foyer**.
+2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.3 reprend les pièces et les plafonds déjà enregistrés. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
+3. Dans **Pièces**, vérifiez les lecteurs et ajoutez vos autres pièces. Si le modèle 1.3 n’a pas encore été synchronisé, suivez [Commandes Alexa](#commandes-alexa), même si les noms sont inchangés. Cette étape met à jour la reconnaissance chez Amazon.
+4. Relancez le relais depuis la version 1.3, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
 
 **Évitez de réassocier un serveur qui fonctionne.** Le bouton **Réassocier le serveur** remplace le profil local. Il faut alors refaire les associations audio, les pièces et le tunnel fixe.
 
@@ -100,7 +103,7 @@ Cliquez sur **Associer le serveur**, puis validez la connexion dans le navigateu
 
 ### 6. Démarrage
 
-1. Si vous avez personnalisé les noms de pièces, [synchronisez les commandes Alexa](#commandes-alexa). Pour une adresse fixe, suivez [Tunnel Alexa](#tunnel-alexa) avant de démarrer. Sans domaine, le tunnel temporaire fonctionne par défaut.
+1. **[Synchronisez les commandes Alexa](#commandes-alexa)** pour activer le modèle 1.3, y compris si vous n’avez qu’un salon. Pour une adresse fixe, suivez [Tunnel Alexa](#tunnel-alexa) avant de démarrer. Sans domaine, le tunnel temporaire fonctionne par défaut.
 2. Cliquez sur **Activer** pour les prochaines ouvertures de session Windows, puis sur **Démarrer le relais** pour cette session. Confirmez la liaison de la skill de développement du foyer.
 3. Restez sur **Démarrage** jusqu’au [test automatique](#vérifications-finales). Consultez le détail sous les boutons de démarrage.
 
@@ -155,7 +158,7 @@ L’application envoie le jeton à l’[API Home Assistant](https://developers.h
 
 ## Commandes Alexa
 
-Les noms du salon et de la cuisine des anciens profils restent utilisables. Pour ajouter, renommer ou retirer une pièce dans la skill de développement, procédez ainsi.
+**Le bouton Configurer et compiler de l’étape 4 prépare la skill de base.** La synchronisation ci-dessous active les nouvelles commandes 1.3 dans la skill de développement. Faites-la à la première installation, au passage à la version 1.3 et après un ajout, un retrait ou un changement de nom. Si **Tester les phrases** est déjà actif et si les pièces n’ont pas changé, vous pouvez passer directement au test.
 
 1. Enregistrez les modifications de **Pièces**, puis ouvrez **Commandes Alexa**. Arrêtez le relais s’il est actif.
 2. Cochez uniquement les pièces à commander à la voix. Vérifiez les phrases proposées et cliquez sur **Synchroniser la sélection**. Confirmez l’envoi à Amazon des noms cochés et du modèle français.
@@ -164,7 +167,52 @@ Les noms du salon et de la cuisine des anciens profils restent utilisables. Pour
 
 ![Sélection des pièces et exemples de commandes françaises avant synchronisation](docs/commandes-alexa.png)
 
-Ce modèle gère **jusqu’à 20 pièces vocales**. Chaque pièce utilise 12 intentions et la skill en conserve 5 intégrées, soit 245 pour 20 pièces, dans la [limite de 250 intentions d’Amazon](https://www.developer.amazon.com/en-US/docs/alexa/custom-skills/create-the-interaction-model-for-your-skill.html). Les autres pièces restent disponibles sur le PC. Vous pouvez changer la sélection. Après une suppression ou un changement de nom, le relais refuse les anciennes destinations absentes du profil.
+Vous pouvez choisir **jusqu’à 20 pièces vocales**. Les autres restent accessibles dans le lecteur Windows. Chaque nom doit être distinct à l’oral. Le modèle associe aux pièces les recherches, les commandes de lecture et les réglages disponibles. Les contrôles partagés limitent le nombre d’intentions nécessaires. La version de développement reste privée.
+
+## Tester la reconnaissance
+
+1. Dans **Commandes Alexa**, cliquez sur **Tester les phrases**. Le test vérifie que le modèle du foyer correspond à celui compilé par Amazon. Le relais peut rester connecté.
+2. L’application interroge le [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) avec **18 phrases écrites** pour la première pièce et un exemple par autre pièce synchronisée. Elle compare l’action, la pièce et le paramètre attendus. Les requêtes passent par votre compte développeur. Aucune commande audio n’est envoyée.
+3. En cas d’écart, consultez **Voir les écarts** et les variantes proposées. **Interrompre** laisse se terminer la requête en cours. **Voir les exemples** affiche les commandes adaptées au foyer.
+4. Pour un essai réel, ouvrez **Test → Alexa Simulator** dans la console Amazon ou essayez un Echo. Vérifiez le niveau des enceintes avant d’envoyer une commande de lecture.
+
+![Aperçu de quatre résultats fictifs du test de reconnaissance](docs/test-vocal.png)
+
+Le test de reconnaissance est distinct de **Diagnostic → Tester le foyer**, qui vérifie les services et les lecteurs. Une phrase comprise à l’écrit peut être transcrite différemment par un microphone.
+
+## Commandes de lecture
+
+Dites **« Alexa, ouvre Studio Maison »**, puis une des phrases ci-dessous. Après une commande musicale, rouvrez la skill ou formulez la demande complète, par exemple « Alexa, demande à Studio Maison de couper le son au salon ».
+
+| Exemple après ouverture de la skill | Résultat |
+| --- | --- |
+| « Mets du Daft Punk au salon » | Recherche l’artiste dans Qobuz. |
+| « Joue Get Lucky au salon » | Cherche d’abord un titre correspondant. Pour éviter une ambiguïté, précisez « joue au salon le titre Get Lucky ». |
+| « Joue au salon l’album Random Access Memories » | Remplace la file de la pièce par l’album choisi. |
+| « Mets la playlist jazz au salon » | Cherche une playlist Qobuz. |
+| « Mets en pause dans le salon » puis « relance la musique au salon » | Met en pause, puis reprend une file déjà en pause. |
+| « Suivant » ou « précédent » | Change de titre dans la dernière pièce utilisée à la voix. |
+| « Moins fort au salon » ou « règle le volume du salon à quatre pour cent » | Baisse ou fixe le niveau du lecteur dans la limite de la pièce. |
+| « Coupe le son au salon » puis « remets le son au salon » | Utilise la sourdine du lecteur si elle est disponible. La lecture peut continuer en silence. |
+| « Stop au salon » ou « arrête la musique au salon » | Arrête la lecture. **« Stop » seul ferme le dialogue** et laisse la musique en cours. |
+| « Quel est le titre en cours au salon » | Annonce le titre et l’artiste disponibles pour la piste Qobuz en lecture ou en pause. |
+| « Active la lecture aléatoire au salon » | Mélange la file. Dites « désactive la lecture aléatoire au salon » pour revenir à l’ordre normal. |
+| « Répète ce titre au salon » ou « répète la file au salon » | Répète le titre ou la file entière. Pour répéter un album, lancez-le seul dans la file. « Désactive la répétition au salon » arrête la boucle. |
+| « Ajoute au salon le titre Get Lucky » | Ajoute un titre à la fin de la file sans lancer la lecture. |
+| « Ajoute ce titre à mes favoris au salon » | Ajoute la piste courante aux favoris de Music Assistant. Selon vos réglages, cet ajout peut aussi être synchronisé avec Qobuz. |
+| « Arrête la musique dans dix minutes au salon » | Programme un arrêt. « Annule la minuterie au salon » l’annule. |
+| « Transfère la musique du salon vers la cuisine » | Déplace la file Qobuz du salon vers la cuisine si les deux pièces sont associées et si la destination est libre. |
+| « Joue partout le titre Get Lucky » ou « arrête la musique partout » | Vise les pièces synchronisées avec Alexa. Le réglage du volume reste individuel. |
+
+**Dernière pièce** — Avec une seule pièce vocale, les commandes sans lieu la ciblent. Avec plusieurs pièces, indiquez d’abord le nom d’une pièce. Le relais conserve la dernière commande individuelle réussie dans le profil Windows du foyer. Après un transfert, il retient la destination. Si la pièce a été retirée ou réaffectée, précisez de nouveau le nom.
+
+**Depuis le PC** — Sélectionnez une seule pièce dans **Lecteur Qobuz → Options de lecture**. Pour ajouter un morceau précis à la file, cherchez un titre et cliquez sur **Ajouter à la file** à côté du résultat. Les options de la pièce comprennent la répétition, la lecture aléatoire, la sourdine, les détails du titre, les favoris, le transfert et la minuterie.
+
+![Options de lecture individuelles et minuterie dans le lecteur Windows](docs/options-lecture.png)
+
+- **Sourdine** — Sans sourdine native, l’application peut réduire le niveau à zéro si la commande directe du volume est disponible. Rétablissez alors un niveau précis et faible. Aucun ancien volume inconnu n’est restauré.
+- **Minuterie** — Le relais automatique 1.3 doit rester actif. Programmez de 1 à 180 minutes pendant la lecture de Qobuz. Une nouvelle minuterie remplace la précédente pour cette pièce. À l’échéance, le relais revérifie l’identité, la source et la lecture. Une piste en pause, un groupe ou une autre source ne sont pas arrêtés. Après plus d’une minute d’indisponibilité, l’arrêt expire.
+- **Transfert** — Allumez les deux appareils. La destination doit être au repos, sans groupe et avec une file vide. Vérifiez les deux plafonds et toute la file Qobuz. Music Assistant déplace la file et vide celle de départ. Évitez les commandes simultanées depuis un autre appareil. Les files mixtes, dynamiques ou non vérifiables sont refusées.
 
 ## Diffusion dans plusieurs pièces
 
@@ -181,7 +229,7 @@ Pour la file commune, créez dans **Music Assistant → Paramètres → Lecteurs
 
 Un groupe temporaire, dynamique ou différent de votre sélection est refusé. L’application ne bascule pas silencieusement sur des flux indépendants. Avant le premier essai, réglez les volumes individuellement dans Music Assistant. En cas d’envoi partiel, vérifiez les pièces indiquées avant de recommencer. Un arrêt ou une pause sur des files indépendantes reste possible sur les sorties joignables.
 
-Les commandes Alexa ciblent **une pièce nommée**. La sélection multiple est pilotée depuis le lecteur Windows. Changer de sélection ne déplace pas la musique en cours. Les transferts de file restent réservés au [pilote Lambda séparé](INSTALLATION.md).
+À la voix, **« partout »** utilise les pièces synchronisées avec Alexa. Si un groupe permanent correspond exactement à ces lecteurs, la commande utilise sa file commune après vérification. Sinon, le relais demande des lectures indépendantes. Pour choisir un sous-ensemble de pièces, utilisez le lecteur Windows. Changer la sélection ne déplace pas la musique. **Transférer** déplace la file d’une pièce à une autre.
 
 <details>
 <summary>Voir le lecteur avec une seule pièce sélectionnée</summary>
@@ -227,7 +275,7 @@ Le bilan contrôle l’identité du serveur, l’accès au catalogue Qobuz, les 
 - [ ] Si vous avez une pièce nommée Salon, essayez « demande à studio maison de mettre la musique en pause au salon ». « Stop » seul ferme le dialogue.
 - [ ] À la prochaine ouverture de session Windows, contrôlez la connexion et relancez un titre sans ouvrir le lecteur Web.
 
-Les captures montrent un foyer fictif. Le lecteur du PC, la recherche Qobuz, la reconnaissance du modèle historique et l’ouverture de la skill existante ont été contrôlés sur une installation réelle. L’import des pièces, la compilation du nouveau modèle et la diffusion multiple ont été testés avec des données simulées. Les essais sur un deuxième PC vierge, le routage sur un domaine Cloudflare réel, le microphone d’un Echo et les Phantom Ultimate restent à effectuer.
+Les captures montrent un foyer fictif. La version 1.3 a été compilée chez Amazon sur une skill de développement à une pièce. L’autotest vocal et les réponses du simulateur ont été vérifiés avec le lecteur PC. Le transfert et la diffusion multiple ont été testés sur des lecteurs simulés. Les essais sur un deuxième PC vierge, le routage sur un domaine Cloudflare fixe, le microphone d’un Echo et les Phantom Ultimate restent à effectuer.
 
 ## Réglages disponibles
 
@@ -257,6 +305,8 @@ Les captures montrent un foyer fictif. Le lecteur du PC, la recherche Qobuz, la 
 | **Associer le serveur** échoue | Vérifiez l’adresse, le Skill ID et la présence d’une seule source Qobuz disponible. Revenez aux étapes 3 et 4. |
 | La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
 | Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
+| **Tester les phrases** reste grisé | Vérifiez l’association du serveur. Arrêtez le relais et synchronisez la sélection depuis la version 1.3 avant de relancer le relais. |
+| Le transfert est refusé | Vérifiez les deux lecteurs dans Music Assistant. La file de destination doit être vide. Arrêtez la lecture puis videz cette file uniquement si vous souhaitez en retirer le contenu. |
 | Le nom d’une pièce manque dans Alexa | Enregistrez les pièces, arrêtez le relais et vérifiez les cases cochées dans **Commandes Alexa**. Relancez la synchronisation, puis le relais. |
 | Une seule enceinte joue | Vérifiez la sélection, la disponibilité des lecteurs et le nombre de flux autorisés. Essayez la [file commune](#diffusion-dans-plusieurs-pièces) si les enceintes le permettent. |
 | Le tunnel nommé ne se connecte pas | Vérifiez le domaine, la route HTTP locale, le jeton et le port 17831. Le relais ne bascule pas sur une adresse aléatoire en cas d’erreur. |

@@ -3,15 +3,24 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 from lambda_function import NAMES, Refus
+from lexique_pc import COMMANDES, RECHERCHES, recherches, variantes
 from pieces_pc import cle_nom, nom_piece, resume_pieces
 
 
 MODELE = Path(__file__).with_name("fr-FR.json")
 _ACTIONS = {action for action, _ in NAMES.values()} - {"Transferer"}
-# ASK accepte 250 intentions au total. Cinq sont intégrées, chaque pièce en utilise douze.
-MAX_PIECES_ALEXA = (250 - 5) // len(_ACTIONS)
+# Les ordres partagés utilisent un champ de pièce. La recherche libre exige
+# des exemples dédiés à chaque destination pour rester seule dans sa phrase.
+MAX_PIECES_ALEXA = 20
+_TYPES = {"recherche": "AMAZON.SearchQuery", "zone": "STUDIO_PIECE",
+          "destination": "STUDIO_PIECE", "minutes": "AMAZON.NUMBER", "niveau": "AMAZON.NUMBER"}
+_COLLECTIVES = ("Titre", "Artiste", "Album", "Playlist", "Musique", "Pause", "Arreter")
+_TOUT = ("partout", "dans toutes les pièces", "dans toute la maison")
+_INCONNUE = "Cette pièce n’est pas synchronisée avec Alexa. Précisez une pièce du foyer."
+_INVALIDE = "La commande est ambiguë. Précisez l’action et une seule pièce."
 _UNITES = ("zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
            "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize")
 
@@ -65,7 +74,8 @@ def _zones(zones):
             raise Refus("Vérifiez le nom des pièces avant la synchronisation.")
         suffixe = _suffixe(zone)
         prononciation = _oral(cle_nom(zone))
-        if suffixe in resultat or prononciation in prononciations:
+        if (suffixe in resultat or prononciation in prononciations or
+                prononciation in {"partout", "toutes les pieces", "toute la maison"}):
             raise Refus("Deux noms de pièces se ressemblent. Distinguez-les avant de synchroniser Alexa.")
         resultat[suffixe] = zone
         prononciations.add(prononciation)
@@ -133,30 +143,284 @@ def exemple(zone):
     return f"joue {lieu} le titre get lucky"
 
 
+def _lieux(zone):
+    paires = list(_formulations(zone))
+    return paires[1:] + paires[:1]
+
+
+def _partages(zones):
+    """Conserver les prépositions des pièces, remplacer leur nom par un champ."""
+    for zone in zones:
+        for lieu, origine in _lieux(zone):
+            nom = _oral(zone)
+            # « le bureau » donne « du bureau ». Le nom complet reste le
+            # champ attendu pour « de la pièce le bureau ».
+            if lieu.endswith(nom):
+                origine_type = origine.removesuffix(nom) + "{zone}" if origine.endswith(nom) else "de la pièce {zone}"
+                yield lieu.removesuffix(nom) + "{zone}", origine_type
+
+
+def _ajouter(sorties, expressions, nom, echantillons):
+    # ASK exige un espace avant chaque champ, y compris après une élision.
+    # Conserver les apostrophes des mots fixes (« l'atelier », « l'album »).
+    phrases = list(dict.fromkeys(" ".join(s.replace("l'{", "l {").split()) for s in echantillons))
+    if expressions.intersection(phrases):
+        raise Refus("Deux pièces génèrent la même phrase. Choisissez des noms plus distincts.")
+    expressions.update(phrases)
+    champs = set(re.findall(r"\{([a-z]+)\}", " ".join(phrases)))
+    intention = dict(name=nom, samples=phrases)
+    if champs:
+        intention["slots"] = [dict(name=c, type=t) for c, t in _TYPES.items() if c in champs]
+    sorties.append(intention)
+
+
 def generer(zones):
-    """Les phrases portent la pièce en clair afin de garder SearchQuery seul dans son exemple."""
+    """Créer le modèle fr-FR de cette installation, sans modifier fr-FR.json."""
     pieces = _zones(zones)
     modele = json.loads(MODELE.read_bytes())
     langue = modele["interactionModel"]["languageModel"]
-    base = langue["intents"]
-    sorties = [i for i in base if i["name"].startswith("AMAZON.")]
+    sorties = [i for i in langue["intents"] if i["name"].startswith("AMAZON.")]
     expressions = set()
+    langue["types"] = [dict(name="STUDIO_PIECE", values=[
+        dict(id=suffixe, name={"value": _oral(zone)}) for suffixe, zone in sorted(pieces.items())
+    ])]
     for suffixe, zone in pieces.items():
-        source = "Cuisine" if suffixe == "Cuisine" else "Salon"
-        for intention in base:
-            action, lieu = NAMES.get(intention["name"], (None, None))
-            if lieu != source or action not in _ACTIONS:
-                continue
-            phrases = intention["samples"]
-            if suffixe not in ("Salon", "Cuisine"):
-                phrases = list(dict.fromkeys(
-                    re.sub(r"au salon|du salon", lambda m: position if m[0] == "au salon" else origine, phrase)
-                    for position, origine in _formulations(zone) for phrase in phrases))
-            if expressions.intersection(phrases):
-                raise Refus("Deux pièces génèrent la même phrase. Choisissez des noms plus distincts.")
-            expressions.update(phrases)
-            sorties.append(dict(intention, name=action + suffixe, samples=phrases))
+        lieux = _lieux(zone)
+        _ajouter(sorties, expressions, "Pause" + suffixe,
+                 (s for lieu, origine in lieux for s in variantes("Pause", lieu, origine)))
+        for action in RECHERCHES:
+            _ajouter(sorties, expressions, action + suffixe,
+                     (s for lieu, _ in lieux for s in recherches(action, lieu)))
+
+    paires = list(dict.fromkeys(_partages(zones)))
+    for action in COMMANDES:
+        if action != "Pause":
+            _ajouter(sorties, expressions, action + "Piece",
+                     (s for lieu, origine in paires for s in variantes(action, lieu, origine)))
+        _ajouter(sorties, expressions, action + "Ici", variantes(action, "", ""))
+    for action in RECHERCHES:
+        _ajouter(sorties, expressions, action + "Ici", recherches(action, ""))
+    for action in _COLLECTIVES:
+        _ajouter(sorties, expressions, action + "Partout",
+                 (s for lieu in _TOUT for s in (recherches(action, lieu) if action in RECHERCHES
+                                                else variantes(action, lieu, "de toute la maison"))))
+    # Même sans deuxième pièce, reconnaître un transfert pour le refuser
+    # explicitement, plutôt que de le confondre avec une reprise de lecture.
+    destinations = ["vers la pièce {destination}", "vers {destination}", "vers le {destination}",
+                    "vers la {destination}", "vers l'{destination}", "vers les {destination}",
+                    "au {destination}", "dans la {destination}", "dans le {destination}"]
+    destinations.extend(lieu.replace("{zone}", "{destination}") for lieu, _ in paires)
+    origines = list(dict.fromkeys(["du {zone}", "de la {zone}"] + [o for _, o in paires]))
+    verbes = ["transfère la musique", "déplace la musique", "fais passer la musique", "transfère la lecture"]
+    _ajouter(sorties, expressions, "TransfererPiece",
+             (f"{v} {o} {d}" for v in verbes for o in origines for d in destinations))
+    _ajouter(sorties, expressions, "TransfererIci",
+             (f"{v} {d}" for v in verbes for d in destinations))
     langue["intents"] = sorties
     if len(sorties) > 250 or len(json.dumps(modele, ensure_ascii=False).encode()) > 1_500_000:
         raise Refus("Le modèle dépasse la limite Amazon. Sélectionnez moins de pièces pour Alexa.")
     return modele
+
+
+def _piece(valeur, zones):
+    """Un champ libre n’est jamais un identifiant de lecteur, même après résolution Alexa."""
+    prononce = _oral(cle_nom(re.sub(r"\s*['’]\s*", "'", valeur)))
+    choix = [z for z in zones if _oral(cle_nom(z)) == prononce]
+    if len(choix) != 1:
+        raise Refus(_INCONNUE)
+    return choix[0]
+
+
+def _champs(intention, attendus, dedie=False):
+    champs = intention.get("slots", {})
+    if not isinstance(champs, dict):
+        raise Refus(_INVALIDE)
+    resultat = {}
+    for nom, champ in champs.items():
+        # Un ancien nom d’intention situe déjà sa destination de manière
+        # univoque. Une éventuelle zone supplémentaire n’est jamais suivie.
+        if dedie and nom == "zone":
+            continue
+        if nom not in attendus or not isinstance(champ, dict) or champ.get("name", nom) != nom:
+            raise Refus(_INVALIDE)
+        valeur = champ.get("value")
+        if (not isinstance(valeur, str) or not valeur.isprintable()
+                or not 1 <= len(valeur.strip()) <= 240):
+            raise Refus(_INVALIDE)
+        resultat[nom] = " ".join(valeur.split())
+    if resultat.keys() != attendus:
+        raise Refus(_INVALIDE)
+    return resultat
+
+
+def _sans_file(texte):
+    return re.sub(r" (?:à|dans) la (?:file(?: d' *attente)?|queue)$", "", texte, flags=re.I)
+
+
+def _sans_accents(texte):
+    return "".join(c for c in unicodedata.normalize("NFD", texte.lower()) if not unicodedata.combining(c))
+
+
+def _separer_recherche(texte, zone, zones, precis):
+    """Identifier « get lucky au salon » dans le champ libre de fin de phrase.
+
+    On retire uniquement un lieu complet reconnu, au début ou à la fin.
+    Une demande qui nomme deux sorties ou une pièce inconnue est bloquée.
+    """
+    lieux = {}
+    for nom in zones:
+        for lieu, _ in _lieux(nom):
+            lieux[_sans_accents(lieu)] = nom
+            # Un slot libre peut contenir « chambre 2 » ou « chambre deux ».
+            if _oral(nom) != nom.lower() and lieu.endswith(_oral(nom)):
+                lieux[_sans_accents(lieu.removesuffix(_oral(nom)) + nom)] = nom
+    lieux.update(dict.fromkeys(map(_sans_accents, _TOUT), "*"))
+    # Dans « joue au salon le titre Au soleil », le lieu est déjà explicite.
+    # Le début de la requête appartient alors au titre, y compris « au ».
+    debut_titre = precis and zone is not None
+    normalise = _sans_accents(texte)
+    for lieu in sorted(lieux, key=len, reverse=True):
+        debut = not debut_titre and normalise.startswith(lieu + " ")
+        fin = normalise.endswith(" " + lieu)
+        if not debut and not fin:
+            continue
+        if (debut and fin) or (zone is not None and zone != lieux[lieu]):
+            raise Refus(_INVALIDE)
+        zone = lieux[lieu]
+        texte = texte[len(lieu) + 1:] if debut else texte[:-len(lieu) - 1]
+        break
+    # Une amorce de lieu restante ne doit jamais provoquer une lecture
+    # dans la pièce mémorisée à la place de celle demandée.
+    amorce = re.compile(r"(?:^| )(?:(?:au|aux|(?:dans|sur) (?:le|la|les)|partout)(?= |$)|"
+                        r"(?:dans|sur) l')", re.I)
+    if amorce.search(texte, 1 if debut_titre else 0):
+        raise Refus(_INCONNUE)
+    return texte, zone
+
+
+def _media(action, texte, zone, zones):
+    texte = unicodedata.normalize("NFC", texte).replace("’", "'")
+    # Alexa peut séparer l’apostrophe dans « d' attente » ou « l' entrée ».
+    texte = re.sub(r"\s*'\s*", "'", texte)
+    if action == "Ajouter":
+        texte = _sans_file(texte)
+    texte, zone = _separer_recherche(texte, zone, zones, action != "Musique")
+    if action == "Ajouter":
+        texte = _sans_file(texte)
+    if action == "Musique":
+        # L’AMAZON.SearchQuery de « joue … » peut englober le type de
+        # recherche. Respecter ce choix avant la recherche titre/artiste.
+        for categorie in ("Titre", "Artiste", "Album", "Playlist"):
+            amorce = next((p for p in RECHERCHES[categorie] if texte.lower().startswith(p + " ")), None)
+            if amorce:
+                action, texte = categorie, texte[len(amorce) + 1:]
+                break
+        if re.match(r"^(?:(?:le |la |en )?(?:pause|son|volume|musique|lecture|sourdine)|"
+                    r"(?:titre|morceau) (?:suivant|précédent))(?: |$)", texte, re.I):
+            raise Refus(_INVALIDE)
+    if not texte or len(texte) > 120:
+        raise Refus("Précisez le titre, l’artiste, l’album ou la playlist.")
+    return action, texte, zone
+
+
+def decoder(intention, zones):
+    """Traduire une demande signée en action, sans accès direct aux sorties.
+
+    La zone vaut None pour la dernière pièce, « * » pour une demande collective
+    explicite ou le nom exact d’une pièce toujours affectée à ce foyer.
+    """
+    pieces = _zones(zones)
+    nom = intention.get("name") if isinstance(intention, dict) else None
+    if not isinstance(nom, str):
+        raise Refus(_INVALIDE)
+    zone = destination = None
+    attendus = set()
+    dedie = False
+    if nom.endswith("Ici"):
+        action = nom[:-3]
+        if action not in COMMANDES and action not in RECHERCHES and action != "Transferer":
+            raise Refus(_INVALIDE)
+    elif nom.endswith("Partout"):
+        action = nom[:-7]
+        if action not in _COLLECTIVES:
+            raise Refus(_INVALIDE)
+        zone = "*"
+    elif nom.endswith("Piece"):
+        action = nom[:-5]
+        if action not in COMMANDES and action != "Transferer":
+            raise Refus(_INVALIDE)
+        attendus.add("zone")
+    else:
+        # Les suffixes stables 1.2 restent acceptés pour les foyers qui
+        # n’ont pas encore choisi de compiler le modèle 1.3.
+        dedie = True
+        suffixe = next((s for s in pieces if nom.endswith(s)), None)
+        if not suffixe:
+            raise Refus(_INCONNUE)
+        action = nom[:-len(suffixe)]
+        if action not in _ACTIONS and action not in RECHERCHES:
+            raise Refus(_INVALIDE)
+        zone = pieces[suffixe]
+    parametre = ("recherche" if action in RECHERCHES else
+                 "niveau" if action == "Volume" else "minutes" if action == "Minuterie" else "")
+    if parametre:
+        attendus.add(parametre)
+    if action == "Transferer":
+        attendus.add("destination")
+    champs = _champs(intention, attendus, dedie)
+    if "zone" in champs:
+        zone = _piece(champs["zone"], zones)
+    if "destination" in champs:
+        destination = _piece(champs["destination"], zones)
+        if len(zones) < 2 or zone == destination:
+            raise Refus("Choisissez deux pièces distinctes pour le transfert.")
+    valeur = champs.get(parametre, "")
+    if parametre in ("niveau", "minutes") and not re.fullmatch(r"[0-9]{1,3}", valeur):
+        raise Refus("Précisez un nombre entier.")
+    if action in RECHERCHES:
+        action, valeur, zone = _media(action, valeur, zone, zones)
+    if zone == "*" and len(zones) == 1:
+        zone = zones[0]
+    return dict(action=action, zone=zone, valeur=valeur, destination=destination)
+
+
+def exemples_commandes(zones):
+    """Phrases du panneau d’aide, limitées aux pièces sélectionnées."""
+    if not zones:
+        return []
+    _zones(zones)
+    lieu, origine = _lieux(zones[0])[0]
+    # Une apostrophe accolée à un champ variable est interdite par ASK.
+    # Proposer dans l’aide la formulation explicite qui figure dans le modèle.
+    if "l'" in lieu or not origine.endswith(_oral(zones[0])):
+        lieu, origine = _lieux(zones[0])[-1]
+    exemples = [
+        ("Titre", exemple(zones[0])),
+        ("Artiste", f"mets {lieu} l'artiste daft punk"),
+        ("Ajouter à la file", f"ajoute {lieu} le titre get lucky"),
+        ("Titre en cours", f"quel est le titre en cours {lieu}"),
+        ("Favori Music Assistant", f"ajoute ce titre aux favoris {lieu}"),
+        ("Lecture aléatoire", f"active la lecture aléatoire {lieu}"),
+        ("Lecture dans l’ordre", f"désactive la lecture aléatoire {lieu}"),
+        ("Répéter le titre", f"répète ce titre {lieu}"),
+        ("Répéter la file", f"répète la file {lieu}"),
+        ("Sans répétition", f"désactive la répétition {lieu}"),
+        ("Couper le son", f"coupe le son {lieu}"),
+        ("Rétablir le son", f"remets le son {lieu}"),
+        ("Minuterie", f"arrête la musique dans dix minutes {lieu}"),
+        ("Annuler la minuterie", f"annule la minuterie {lieu}"),
+        ("Dernière pièce", "titre suivant"),
+        ("Arrêter la musique", f"arrête la musique {lieu}"),
+    ]
+    if len(zones) > 1:
+        vers = _lieux(zones[1])[0][1]
+        if "l'" in vers or not vers.endswith(_oral(zones[1])):
+            vers = _lieux(zones[1])[-1][1]
+        accord = re.sub(r"^(du |de la |de l'|des )", lambda m: {
+            "du ": "le ", "de la ": "la ", "de l'": "l'", "des ": "les "}[m[0]], vers)
+        exemples.extend([
+            ("Transférer", f"transfère la musique {origine} vers {accord}"),
+            ("Toutes les pièces", "joue partout le titre get lucky"),
+            ("Arrêt collectif", "arrête la musique partout"),
+        ])
+    return [dict(action=label, phrase=phrase) for label, phrase in exemples]

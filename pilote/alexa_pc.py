@@ -64,6 +64,19 @@ def traiter(demande):
             return repondre("À bientôt.")
         if not isinstance(nom, str) or nom.startswith("AMAZON."):
             return repondre(_accueil(profil), ouvert=True)
+        if (profil.get("modele_alexa") or {}).get("version") == "1.3":
+            from commandes_pc import executer_voix, modele_actuel
+            from modele_pieces import decoder
+            if not modele_actuel(profil):
+                raise Refus("Vérifiez les pièces du foyer dans Commandes Alexa.")
+            # Décoder le modèle réellement publié avant de vérifier les pièces
+            # encore autorisées. Une pièce supprimée ne devient pas implicite.
+            ordre = decoder(intention, profil["zones_alexa"])
+            if ordre["action"] == "AnnulerMinuterie":
+                return repondre(executer_voix(None, profil, ordre))
+            service = MusicAssistant(profil["adresse"], profil["jeton"])
+            service.verifier_serveur(profil["serveur"])
+            return repondre(executer_voix(service, profil, ordre))
         # Le nom d’intention compilé détermine la pièce. Aucun champ de la
         # demande entrante ne peut désigner directement une sortie ou un groupe.
         if "pieces" in profil or "modele_alexa" in profil:

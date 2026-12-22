@@ -4,11 +4,13 @@ from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import threading
 import unittest
 from unittest.mock import Mock, call, patch
 from urllib.error import HTTPError, URLError
 
 import alexa_pc as pc
+import memoire_pc as mem
 import surveillance_pc as auto
 
 
@@ -153,6 +155,24 @@ class TestSurveillance(unittest.TestCase):
         self.service.verifier_serveur.assert_called_with("foyer-fictif")
         self.demarrer.assert_not_called()
         self.sortie.assert_not_called()
+
+    def test_minuteries_actives_pendant_reconnexion_et_arret_du_fil(self):
+        self.profil["qobuz"] = "qobuz--fictif"
+        self.enterContext(patch.object(mem, "dossier_pc", return_value=self.racine))
+        self.enterContext(patch.object(mem, "_INTERVALLE", 0.01))
+        self.vm.side_effect = pc.ErreurPC("VM indisponible")
+        signal = threading.Event()
+        def attente(_):
+            self.assertTrue(mem._surveillance_active())
+            (self.racine / "memoire.dpapi").touch()
+            self.assertTrue(signal.wait(2))
+            self.garde.arret.touch()
+        self.garde.attendre = attente
+        session = Mock()
+        with patch.object(mem, "verifier_minuteries", side_effect=lambda *_: signal.set()):
+            self.garde.executer(session)
+        self.assertFalse(mem._surveillance_active())
+        session.assert_not_called()
         self.service.assert_not_called()
 
     def test_configuration_mixte_conserve_le_controle_du_pc(self):

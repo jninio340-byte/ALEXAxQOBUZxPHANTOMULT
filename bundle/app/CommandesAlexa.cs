@@ -34,6 +34,8 @@ namespace StudioMaison
                         bilan=null;
                         etat["zones_alexa"]=r.Liste("zones_alexa").ToArray();
                         etat["synchronise"]=true;
+                        etat["modele_actuel"]=true;
+                        if(r.ContainsKey("exemples_commandes"))etat["exemples_commandes"]=r["exemples_commandes"];
                         Aller(7,true);
                     });
             },true,"refresh");
@@ -69,7 +71,7 @@ namespace StudioMaison
             actualiserVue+=Actualiser;
             var choix=Commandes(Lien("Tout cocher",()=>{foreach(var c in cases)c.IsChecked=true;},"check"),
                 Lien("Tout décocher",()=>{foreach(var c in cases)c.IsChecked=false;},"minus"));
-            return P(
+            var configuration=P(
                 Boite(P(Duo(P(T("Pièces à commander",19,Encre,650),Trou(0,5),
                     T("Les noms cochés et les phrases associées seront envoyés à la skill de développement du foyer.",14,Gris)),
                     Lien("Modifier les pièces",()=>Aller(5),"speaker")),
@@ -77,8 +79,9 @@ namespace StudioMaison
                     Duo(aide,maj),Trou(0,12),
                     T("Le modèle français accepte jusqu’à "+maximum+" pièces. Un changement de nom nécessite une nouvelle synchronisation.",13,Gris))),
                 Trou(0,16),Boite(P(PiloterRelais(),Filet(),
-                    Presentation("mic","Tester les phrases","Après compilation, démarrez le relais. Ouvrez la console Amazon dans Test, dites « ouvre studio maison » puis essayez une des phrases ci-dessus."),
+                    Presentation("mic","Essai avec les enceintes","Après compilation, démarrez le relais. Dans Test, dites « ouvre studio maison » puis essayez une phrase à faible volume. Le simulateur peut lancer la musique."),
                     Trou(0,12),Commandes(Lien("Console Alexa",ConsoleAlexa),Lien("Démarrage et test",()=>Etape(5),"arrow")))));
+            return P(TestVocal(configuration),Trou(0,16),configuration);
         }
     }
 }

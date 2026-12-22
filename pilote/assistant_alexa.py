@@ -65,8 +65,24 @@ def _normaliser(modele):
     langue = modele["languageModel"]
     if (set(modele) - {"languageModel", "dialog", "prompts"}
             or set(langue) - {"invocationName", "intents", "types", "modelConfiguration"}
-            or modele.get("dialog") or modele.get("prompts") or langue.get("types") or langue.get("modelConfiguration")):
+            or modele.get("dialog") or modele.get("prompts") or langue.get("modelConfiguration")):
         return None
+    types = langue.get("types") or []
+    valeurs = []
+    if types:
+        # Conserver les identifiants ET les valeurs dans l’empreinte. Une pièce
+        # ajoutée dans la console ne doit jamais passer pour le modèle du kit.
+        if (not isinstance(types, list) or len(types) != 1
+                or set(types[0]) != {"name", "values"} or types[0]["name"] != "STUDIO_PIECE"):
+            return None
+        for item in types[0]["values"]:
+            nom = item["name"]
+            if (set(item) != {"name", "id"} or set(nom) - {"value", "synonyms"}
+                    or not isinstance(nom["value"], str) or not isinstance(item["id"], str)):
+                return None
+            valeurs.append((item["id"], nom["value"], sorted(nom.get("synonyms") or [])))
+        if not valeurs:
+            return None
     noms = {}
     for intention in langue["intents"]:
         if set(intention) - {"name", "samples", "slots"}:
@@ -77,13 +93,15 @@ def _normaliser(modele):
         champs = []
         for champ in intention.get("slots") or []:
             champs.append({k: v for k, v in champ.items() if not (k == "samples" and v == [])})
-        noms[nom] = (sorted(intention.get("samples") or []), champs)
-    return langue["invocationName"], noms
+        noms[nom] = (sorted(intention.get("samples") or []), sorted(champs, key=lambda c: c["name"]))
+    # Les modèles 1.2 sans type personnalisé conservent leur ancienne empreinte.
+    base = langue["invocationName"], noms
+    return (*base, sorted(valeurs)) if valeurs else base
 
 
 def _vierge(modele):
     # Un modèle personnalisé portant le même nom doit rester intact.
-    if not modele or modele[0] != "change me" or not modele[1]:
+    if not modele or len(modele) != 2 or modele[0] != "change me" or not modele[1]:
         return False
     salutations = {"bonjour", "salut", "coucou", "me dire bonjour", "hello", "how are you",
                    "say hi world", "say hi", "hi", "say hello world", "say hello"}
@@ -242,7 +260,7 @@ def synchroniser(profil, zones):
         confirmation = _confirmer_compilation(skill, local, (intention["samples"][0], intention["name"]), statut)
         if not confirmation["ok"]:
             return echec(confirmation["message"])
-        preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local))
+        preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local), version="1.3")
         nouveau = dict(profil, zones_alexa=zones.copy(), modele_alexa=preuve)
         nouveau.pop("tentative_alexa", None)
         enregistrer_profil(nouveau)

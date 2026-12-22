@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 import assistant_alexa as app
-from lambda_function import NAMES, Refus
-from modele_pieces import MAX_PIECES_ALEXA, exemple, generer, resoudre, zones_actives
+from lambda_function import Refus
+from modele_pieces import MAX_PIECES_ALEXA, decoder, exemple, generer, resoudre, zones_actives
 from test_assistant_alexa import AUTRE, ETAG, MODELE, SERVICE, SKILL, VIDE, modele, statut
 
 
@@ -45,9 +45,6 @@ class TestModele(unittest.TestCase):
             "joue au salon le titre {recherche}": ("TitreSalon", "Salon"),
             "pause dans la cuisine": ("PauseSalon", "Cuisine"),
             "joue dans la chambre deux l'album {recherche}": ("AlbumSalon", "Chambre 2"),
-            "baisse le son au bureau": ("BaisserSalon", "Bureau"),
-            "règle le volume de l'entrée à {niveau}": ("VolumeSalon", "Entrée"),
-            "arrête la musique sur la terrasse": ("ArreterSalon", "Terrasse"),
             "mets dans la pièce l'atelier créatif la playlist {recherche}": ("PlaylistSalon", "L'atelier créatif"),
         }
         for phrase, attendu in exemples.items():
@@ -57,23 +54,29 @@ class TestModele(unittest.TestCase):
                 commande, zone = resoudre(dict(name=exemple["name"], slots=slots, zone="autre"), zones[::-1])
                 self.assertEqual((commande["name"], zone), attendu)
                 self.assertEqual(commande["slots"], slots)
-        for sigle in ("TitreSalon", "VolumeCuisine", "ReprendreCuisine"):
-            origine = next(i for i in MODELE["languageModel"]["intents"] if i["name"] == sigle)
-            self.assertIn(origine, modele)
+        for phrase, action, zone, valeur in (
+            ("baisse le son au {zone}", "Baisser", "Bureau", ""),
+            ("règle le volume de l {zone} à {niveau}", "Volume", "Entrée", "4"),
+            ("arrête la musique sur la {zone}", "Arreter", "Terrasse", ""),
+        ):
+            slots = {"zone": {"value": zone}}
+            if valeur:
+                slots["niveau"] = {"value": valeur}
+            reponse = decoder({"name": phrases[phrase]["name"], "slots": slots}, zones)
+            self.assertEqual((reponse["action"], reponse["zone"], reponse["valeur"]), (action, zone, valeur))
+        for nom in ("TitreSalon", "VolumeCuisine", "ReprendreCuisine"):
+            self.assertEqual(resoudre({"name": nom}, zones)[1], "Salon" if nom.endswith("Salon") else "Cuisine")
 
     def test_limites_du_modele_et_noms_stables(self):
         zones = [f"Chambre {i+1}" for i in range(MAX_PIECES_ALEXA)]
         courant = intentions(zones)
-        self.assertEqual(len(courant), 245)
+        self.assertLessEqual(len(courant), 250)
         self.assertLessEqual(len(json.dumps(generer(zones), ensure_ascii=False).encode()), 1_500_000)
         self.assertEqual(len({i["name"].casefold() for i in courant}), len(courant))
         for i in courant:
             if i["name"].startswith("AMAZON."):
                 continue
             self.assertRegex(i["name"], r"^[A-Za-z_]+$")
-            commande, piece = resoudre(i, zones)
-            self.assertIn(piece, zones)
-            self.assertNotEqual(NAMES[commande["name"]][0], "Transferer")
             for phrase in i["samples"]:
                 self.assertNotRegex(phrase, r"\d")
                 if "{recherche}" in phrase:

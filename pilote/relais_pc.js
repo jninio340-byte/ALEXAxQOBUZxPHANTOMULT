@@ -33,7 +33,7 @@ function reduire(enveloppe, skill) {
       throw new Error("Intention invalide");
     }
     intent.name = req.intent.name;
-    for (const nom of ["recherche", "niveau"]) {
+    for (const nom of ["recherche", "niveau", "zone", "destination", "minutes"]) {
       const valeur = req.intent.slots?.[nom]?.value;
       if (typeof valeur === "string") intent.slots[nom] = {value: valeur};
     }

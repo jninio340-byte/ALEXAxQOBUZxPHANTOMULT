@@ -1,17 +1,21 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-**Pour installer Studio Maison 1.2 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
+**Pour installer Studio Maison 1.3 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
+
+**Si vous venez d’une version précédente**, arrêtez le relais et effectuez la [synchronisation des commandes](BUREAU.md#commandes-alexa) avec la version 1.3, même pour des noms inchangés. Cette étape met à jour les formulations chez Amazon. L’installation de l’EXE seule conserve le modèle précédent.
 
 | Objectif | Parcours |
 | --- | --- |
 | Installer les enceintes | Dans [**Pièces**](BUREAU.md#enceintes-du-foyer), ajoutez, renommez ou retirez les pièces de votre choix. La liste de lecteurs de Music Assistant se rafraîchit toutes les 15 secondes sur cette page. Choisissez un lecteur distinct par pièce. Le PC peut servir dans une pièce grâce à Sendspin. |
 | Reprendre les noms existants | [Importez les pièces de Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant), vérifiez les noms proposés et attribuez les lecteurs avant d’enregistrer. L’import ne modifie aucune enceinte. |
-| Piloter Qobuz depuis la console Amazon | Dans [**Commandes Alexa**](BUREAU.md#commandes-alexa), sélectionnez les pièces et synchronisez la skill de développement avec le relais arrêté. Relancez le [relais Windows](ALEXA-PC.md) et testez chaque pièce. Aucun déploiement AWS n’est nécessaire. |
-| Écouter dans plusieurs pièces | Dans [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces), sélectionnez les pièces. Choisissez les lectures indépendantes ou une file commune pour un groupe permanent de Music Assistant dont les membres correspondent exactement à votre sélection. Chaque lecteur conserve son propre plafond. |
+| Tester la reconnaissance sans son | Dans [**Commandes Alexa**](BUREAU.md#commandes-alexa), sélectionnez de 1 à 20 pièces et synchronisez la skill de développement avec le relais arrêté. Après compilation, utilisez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance) et consultez les écarts. |
+| Piloter Qobuz depuis la console Amazon | Relancez le [relais Windows](ALEXA-PC.md). Ouvrez la skill dans **Test → Alexa Simulator** puis essayez les phrases affichées dans **Voir les exemples**. Cette étape peut lancer la musique. Aucun déploiement AWS n’est nécessaire. |
+| Contrôler une pièce | Dans [**Lecteur Qobuz**](BUREAU.md#commandes-de-lecture), choisissez une pièce pour régler la sourdine, l’ordre ou la répétition, gérer les favoris et la file ou programmer un arrêt. Les minuteries de 1 à 180 minutes nécessitent le relais automatique 1.3 en marche. |
+| Écouter dans plusieurs pièces | Dans [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces), sélectionnez les pièces. Choisissez les lectures indépendantes ou une file commune pour un groupe permanent de Music Assistant dont les membres correspondent exactement à votre sélection. À la voix, « partout » vise les pièces synchronisées avec Alexa. Chaque lecteur conserve son propre plafond. |
 | Finir l’installation | Vérifiez les [plafonds de volume par pièce](BUREAU.md#réglages-disponibles), choisissez le [tunnel rapide ou nommé](BUREAU.md#tunnel-alexa), puis effectuez les [vérifications finales](BUREAU.md#vérifications-finales). Le bilan est silencieux. Écoutez un morceau dans chaque pièce. |
 | Tester la logique sans matériel | Le [simulateur](#essai-sans-matériel) traite des commandes fictives, y compris les transferts. |
 | Développer depuis les sources | Le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur et permet un essai dans le navigateur. Vous pouvez ensuite [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). |
-| Expérimenter le transfert de file entre deux pièces | Les [sections 3 et 4](#3-préparer-laccès-sécurisé-de-ce-foyer) décrivent le pilote distinct sur AWS Lambda. Le relais Windows refuse les transferts. |
+| Transférer une file entre deux pièces | L’EXE et la skill synchronisée peuvent déplacer une file Qobuz en lecture vers un lecteur indépendant, allumé, au repos et sans file en attente. Contrôlez les deux volumes avant l’[essai de transfert](DEVIALET.md#transférer-la-file-avec-studio-maison). |
 
 Les commandes de la console Amazon ont été essayées sur les haut-parleurs du PC. Le microphone de l’Echo et les [Phantom Ultimate](DEVIALET.md) restent à vérifier sur place. Les exemples d’entités ci-dessous servent au pilote Lambda. Dans l’EXE, choisissez directement les lecteurs disponibles dans **Pièces**.
 
@@ -201,7 +205,7 @@ Commencer par « Alexa, ouvre studio maison », puis prononcer la phrase après 
 | Mets la musique en pause au salon | Pause sur la paire |
 | Reprends la lecture au salon | Reprise si le lecteur est en pause |
 | Passe au titre suivant au salon | Piste suivante si la file en contient une |
-| Transfère la musique dans la cuisine | Déplace la file du salon vers la 98 dB avec le pilote Lambda uniquement |
+| Transfère la musique dans la cuisine | Dans ce pilote Lambda, déplace la file du salon vers la 98 dB |
 | Arrête la musique dans la cuisine | Arrêt du lecteur, sans extinction matérielle |
 
 Après chaque commande la session se ferme. « Alexa, stop » seul peut agir sur l’Echo. Le pilote demande la pièce et le type de contenu avant le nom recherché pour limiter les ambiguïtés. Les titres uniquement numériques et certains signes sont écartés pour éviter leur interprétation comme identifiant local ou chemin de fichier. En cas d’homonyme, le résultat choisi par MA peut différer. Tester le titre dans MA avant de modifier le modèle Alexa.

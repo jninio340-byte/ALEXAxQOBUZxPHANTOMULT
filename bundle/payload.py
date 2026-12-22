@@ -51,6 +51,8 @@ SOURCES = {
         "connexion_pc.py", "console_pc.py", "controle_pc.py", "lambda_function.py",
         "pieces_pc.py", "tunnel_pc.py", "processus_pc.py", "sendspin_pc.py", "simulateur.py", "simulation.py",
         "zones_ha.py", "modele_pieces.py", "groupes_pc.py",
+        "commandes_pc.py", "lexique_pc.py", "memoire_pc.py", "options_pc.py",
+        "testeur_vocal.py", "transfert_pc.py",
         "surveillance_pc.py", "fr-FR.json", "relais_pc.js", "app.js", "simulateur.html",
         "style.css", "foyer.css", "foyer.html", "foyer.js"),
     "windows": (
@@ -58,7 +60,8 @@ SOURCES = {
         "Reprendre-Studio.ps1", "Studio-Maison.ps1"),
     "docs": ("bureau.png", "installation.png", "sortie-windows.png", "reglages.png",
              "pieces.png", "tunnel.png", "bilan.png", "lecteur.png",
-             "multiroom.png", "commandes-alexa.png", "import-ha.png"),
+             "multiroom.png", "commandes-alexa.png", "import-ha.png",
+             "test-vocal.png", "options-lecture.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

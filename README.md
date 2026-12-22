@@ -4,11 +4,13 @@
 
 **[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-**Studio Maison 1.2** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
+**Studio Maison 1.3** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
 
-[Première installation](BUREAU.md#première-installation) · [Mettre à jour la version 1.0 ou 1.1](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
+[Première installation](BUREAU.md#première-installation) · [Passer à la 1.3](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
 
-![Noms personnalisés, affectations et plafonds dans un foyer fictif](docs/pieces.png)
+**Vous avez déjà Studio Maison ?** Après la mise à jour, arrêtez le relais et ouvrez [Commandes Alexa](BUREAU.md#commandes-alexa) pour synchroniser la sélection si le modèle 1.3 n’est pas encore actif. Relancez le relais puis utilisez **Tester les phrases**. Le test écrit n’envoie aucun ordre de lecture.
+
+![Aperçu du test de reconnaissance sur un foyer de démonstration](docs/test-vocal.png)
 
 | Dans l’application | Ce que vous pouvez faire |
 | --- | --- |
@@ -16,10 +18,12 @@
 | [Importer de Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant) | Reprendre les noms du foyer sans jeton, ou par accès ponctuel au serveur local. Vous choisissez les noms à importer et le lecteur de chaque pièce. |
 | [Plafonds de volume](BUREAU.md#réglages-disponibles) | Choisir le plafond par pièce dans **Pièces**. La valeur initiale est de 5 %. Plage de 1 à 5 % pour le PC et de 1 à 15 % pour le réseau. |
 | [Commandes Alexa](BUREAU.md#commandes-alexa) | Synchroniser les noms choisis avec la skill de développement et consulter les phrases correspondantes. Jusqu’à 20 pièces vocales dans ce modèle. |
+| [Tester les phrases](BUREAU.md#tester-la-reconnaissance) | Vérifier les exemples chez Amazon, consulter les erreurs d’action, de pièce ou de paramètre et voir les formulations du foyer. |
+| [Options de lecture](BUREAU.md#commandes-de-lecture) | Régler la sourdine, l’ordre et la répétition, identifier un titre, ajouter aux favoris ou à la file, programmer un arrêt ou transférer la lecture. |
 | [Lecteur Qobuz](BUREAU.md#diffusion-dans-plusieurs-pièces) | Écouter dans une ou plusieurs pièces. Choisissez des files indépendantes ou une file commune pour un groupe permanent compatible dans Music Assistant. |
 | [Tunnel Alexa](BUREAU.md#tunnel-alexa) | Conserver le tunnel temporaire ou utiliser une adresse fixe avec un domaine et un jeton Cloudflare. |
 
-**État des essais** — Sur le PC, le trajet console Alexa → Music Assistant → Qobuz → haut-parleurs a fait l’objet d’une écoute confirmée. L’import Home Assistant, la compilation du nouveau modèle vocal et les deux modes de diffusion multiple ont été testés en simulation. Les essais sur domaine fixe, PC vierge, Echo et Phantom Ultimate restent à effectuer.
+**État des essais** — Sur une skill de développement à une pièce, le [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) a confirmé les 18 phrases ciblées par l’autotest et les 83 anciens exemples du salon. La sourdine et le rétablissement ont été confirmés sur le lecteur PC via le simulateur Amazon. Le transfert et la diffusion multiple ont été testés sur des lecteurs fictifs. Le microphone d’un Echo et les Phantom Ultimate restent à essayer.
 
 [Voir le tableau de bord](docs/bureau.png) · [Guide technique](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
@@ -27,7 +31,7 @@
 
 Après avoir enregistré les pièces, ouvrez **Commandes Alexa** et synchronisez la sélection avec le relais arrêté. Relancez le relais. Dans la [console Amazon](https://developer.amazon.com/alexa/console/ask), ouvrez **Studio Maison → Test → Development → French (FR)**. Saisissez « ouvre studio maison », puis une phrase proposée par l’application, comme « joue au bureau le titre get lucky » pour une pièce nommée Bureau.
 
-La voix agit sur une pièce à la fois. Dans **Lecteur Qobuz**, le bouton **Plusieurs pièces** permet de choisir des destinations supplémentaires. La synchronisation sonore dépend des enceintes et de leurs protocoles. L’EXE ne transfère pas la file d’une pièce à l’autre.
+Vous pouvez nommer une pièce, réutiliser la dernière pièce commandée ou dire « joue partout le titre Get Lucky » pour les pièces synchronisées. « Coupe le son au salon » active la sourdine. « Stop au salon » arrête la musique. « Stop » seul ferme le dialogue. Pour transférer une file Qobuz, choisissez une autre pièce libre avec une file vide. Consultez le [guide des commandes et des limites](BUREAU.md#commandes-de-lecture).
 
 Le mode automatique démarre à l’ouverture de la session Windows du foyer et fonctionne sans limite de deux heures. Un [tunnel nommé](BUREAU.md#tunnel-alexa) évite le changement de destination Amazon après une coupure. Sans domaine, l’application renouvelle le tunnel temporaire et attend la confirmation du simulateur. [Guide du relais et des commandes](ALEXA-PC.md)
 
@@ -124,6 +128,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Studio Maison 1.3 pour Windows | Le [modèle vocal](BUREAU.md#commandes-alexa) distingue notamment arrêt, reprise et sourdine, gère les noms en fin de phrase et retient la dernière pièce. Les options de lecture, les minuteries, le transfert et la diffusion collective utilisent les lecteurs et plafonds du foyer. Le test de reconnaissance permet de contrôler le modèle avant l’écoute. | Compilation de développement Amazon, profilage écrit des 18 cas ciblés et des 83 exemples historiques du salon, vérification de la sourdine et du retour au niveau initial via le simulateur. Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et migration isolée depuis la 1.2. Les modes à plusieurs pièces et les échéances de minuterie sont simulés. |
 | Studio Maison 1.2 pour Windows | Pour adapter l’installation à chaque logement, [Pièces](BUREAU.md#enceintes-du-foyer) détecte les lecteurs et accepte les noms importés de Home Assistant, avec un plafond par pièce. Le modèle Alexa reprend les pièces choisies. Le lecteur diffuse sur plusieurs files ou une [file commune](BUREAU.md#diffusion-dans-plusieurs-pièces) après contrôle des membres. | Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et mise à jour isolée depuis la 1.1. Contrôle du catalogue, du lecteur et du brouillon existant sans modifier le foyer. Import Home Assistant, compilation Alexa personnalisée, reprise sur échec et diffusion multiple simulés. |
 | Studio Maison 1.1 pour Windows | La nouvelle [page Pièces](BUREAU.md#enceintes-du-foyer) permet de choisir les lecteurs de Music Assistant et les plafonds du salon et de la cuisine. L’association ne demande plus de lecteur Web. L’[adresse fixe](BUREAU.md#tunnel-alexa) évite de changer le point d’entrée après une coupure. Le test automatique repère les réglages manquants avant la première écoute. | Tests Python, Node, PowerShell, interface WPF, installation isolée et vérification de l’EXE. Inventaire, lecteur et catalogue du foyer consultés sans écriture. Ouverture confirmée via le simulateur Amazon sur le relais temporaire existant. Enceintes réseau et tunnel nommé simulés. |
 | Guide d’installation Windows 1.0 | Le [guide illustré](BUREAU.md) distingue les sorties du PC des enceintes réseau. Il précise les validations manuelles, le périmètre des réglages et les essais à effectuer dans chaque foyer. | Parcours relu dans l’EXE et ses sources, déploiement isolé et consultation du lecteur et du catalogue sur une installation existante. Aucun changement de programme ni essai sur Phantom. |

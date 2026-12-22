@@ -46,6 +46,18 @@ test("La commande limitée au PC ne transmet aucun jeton ni identifiant personne
   }
 });
 
+test("Ne transmettre que les valeurs vocales et jamais un identifiant de lecteur ou de groupe", () => {
+  const enveloppe = exemple();
+  enveloppe.request.intent = {name:"TransfererPiece",slots:{
+    zone:{value:"bureau",resolutions:{provider:"externe"}},destination:{value:"cuisine"},
+    minutes:{value:"20"},niveau:{value:"3"},lecteur:{value:"intrus"},groupe:{value:"tous"}
+  }};
+  assert.deepEqual(reduire(enveloppe,skill).demande.intent,{
+    name:"TransfererPiece",slots:{zone:{value:"bureau"},destination:{value:"cuisine"},
+      minutes:{value:"20"},niveau:{value:"3"}}
+  });
+});
+
 test("Refus des enveloppes incohérentes, expirées ou antidatées dans le futur", () => {
   for (const modification of [
     {locale:"en-US"}, {type:"AudioPlayer.PlaybackStarted"}, {requestId:""}, {requestId:11},

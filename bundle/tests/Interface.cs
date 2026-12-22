@@ -17,6 +17,7 @@ namespace StudioMaison
         public bool Profil;
         public bool Relais;
         public string Intention;
+        public readonly List<string> Options=new List<string>();
         public string[] Zones;
         public bool Groupe;
         public ServicesFictifs(bool associe):base(Path.GetTempPath()){ Profil=Relais=associe; }
@@ -32,6 +33,17 @@ namespace StudioMaison
         internal override Task<Etat> Appel(string action,object data=null,int attente=20,bool alexa=false){
             Appels.Add(action);
             var args=data==null?new Etat():Etat.Parser(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data));
+            if(action=="option")Options.Add(args.Lire("operation"));
+            if(action=="preparer_voix")return Task.FromResult(new Etat{{"ok",true},{"total",4},{"version","fictive"},{"local",66}});
+            if(action=="tester_voix"){
+                int index=(int)args.Nombre("index",-1);
+                if(args.Lire("version")!="fictive"||index!=Appels.Count(n=>n=="tester_voix")-1)
+                    throw new Exception("Test de reconnaissance hors séquence");
+                string[] phrases={"coupe le son au salon","stop au salon","mets en pause dans le salon","joue au salon le titre get lucky"};
+                string[] actions={"Sourdine · Salon","Arrêt · Salon","Pause · Salon","Titre · Salon · get lucky"};
+                return Task.FromResult(new Etat{{"ok",true},{"total",4},{"index",index},{"conforme",true},{"classe","conforme"},
+                    {"phrase",phrases[index]},{"attendu",actions[index]},{"observe",actions[index]},{"conseil",""}});
+            }
             if(args.ContainsKey("intention")){
                 Intention=args.Lire("intention");Zones=args.Liste("zones").OfType<string>().ToArray();Groupe=args.Oui("groupe");
             }
@@ -41,6 +53,7 @@ namespace StudioMaison
                 {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
                 {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:piece=="Bureau"?4:7},
                 {"zones_alexa",new[]{"Salon","Cuisine"}},{"max_alexa",20},{"a_associer",Profil?1:0},
+                {"modele_actuel",Profil},{"synchronise",Profil},{"muet",false},{"aleatoire",false},{"repetition","off"},{"minuterie",0},
                 {"groupe",args.Oui("groupe")},{"nomGroupe",args.Oui("groupe")?"Rez-de-chaussée":""},
                 {"pieces",new[]{new Etat{{"zone","Salon"},{"cle","pc"},{"nom","Ce PC"},{"plafond",5},{"exemple","joue au salon le titre get lucky"}},
                     new Etat{{"zone","Cuisine"},{"cle","exemple"},{"nom","Enceinte cuisine"},{"plafond",7},{"exemple","joue dans la cuisine le titre get lucky"}},
@@ -103,6 +116,9 @@ namespace StudioMaison
                 Aller(1);recherche.Text="Get Lucky";Rechercher();
                 if(!services.Appels.Contains("rechercher")||listeResultats.Children.Count<3)throw new Exception("Recherche absente");
                 capture("lecteur");Choisir("fictif");if(!services.Appels.Contains("choisir")||services.Intention!="TitreSalon")throw new Exception("Choix non transmis");
+                Cliquer("Options de lecture");capture("options-lecture");
+                Cliquer("Aléatoire");Cliquer("Ajouter à la file");Cliquer("Options de lecture");
+                if(!services.Options.SequenceEqual(new[]{"Aleatoire","Ajouter"}))throw new Exception("Options absentes");
                 ChoisirPiece("Cuisine");Envoyer("Pause");
                 if(pieceActive!="Cuisine"||Plafond()!=7||services.Intention!="PauseSalon"||!services.Zones.SequenceEqual(new[]{"Cuisine"}))throw new Exception("Pièce ou plafond incorrect");
                 ChoisirPiece("Bureau");Envoyer("Pause");
@@ -127,7 +143,9 @@ namespace StudioMaison
                 Cliquer("Annuler les modifications");
                 if(modificationsPieces)throw new Exception("Annulation non prise en compte");
                 Aller(7);capture("commandes-alexa");
-                if(Elements<CheckBox>(this).Count(c=>c.IsChecked==true)!=3)throw new Exception("Sélection Alexa incomplète");
+                if(Elements<CheckBox>(this).Count(c=>c.IsChecked==true)!=2)throw new Exception("Sélection Alexa incomplète");
+                Cliquer("Tester les phrases");capture("test-vocal");
+                if(!services.Appels.Contains("preparer_voix")||services.Appels.Count(n=>n=="tester_voix")!=4)throw new Exception("Test vocal absent");
                 Cliquer("Tout décocher");
                 if(Elements<Button>(this).Any(b=>AutomationProperties.GetName(b)=="Synchroniser la sélection"&&b.IsEnabled))throw new Exception("Sélection vide acceptée");
                 Cliquer("Tout cocher");

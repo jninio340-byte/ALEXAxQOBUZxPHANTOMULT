@@ -92,6 +92,7 @@ namespace StudioMaison
                 bool enCours=lectureEtat=="playing", enPause=lectureEtat=="paused";
                 int v=(int)etat.Nombre("volume",-1),max=Plafond();
                 tag.Text=(groupeLecteur?SortiePiece():pieceActive.Length==0?"Aucune pièce":pieceActive)+"   ·   "+(!actif?"Lecteur indisponible":enCours?"En lecture":enPause?"En pause":"Au repos")
+                    +(actif&&!groupeLecteur&&etat.Oui("muet")?"   ·   Son coupé":"")
                     +(actif&&!groupeLecteur?"   ·   Plafond "+max+" %":"");
                 tag.ToolTip=tag.Text;
                 volume.ToolTip=groupeLecteur?"Niveau le plus élevé parmi les enceintes du groupe":pieceActive+"  ·  Plafond du lecteur à "+max+" %";
@@ -159,6 +160,7 @@ namespace StudioMaison
             return P(SelecteurPiece(),Trou(0,13),CarteLecture(),Trou(0,16),boutons,Trou(0,19),EtatSysteme());
         }
         private StackPanel listeResultats;
+        private readonly List<Button> ajoutsFile=new List<Button>();
         private ComboBox typeRecherche;
         private TextBox recherche;
         private static readonly string[] Categories={"Titre","Artiste","Album","Playlist"};
@@ -173,7 +175,8 @@ namespace StudioMaison
             recherche.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){e.Handled=true;Rechercher();}};
             Placer(g,typeRecherche);Placer(g,recherche,2);Placer(g,Bouton("Rechercher",Rechercher,true,"search"),4);
             listeResultats=P();Resultats();
-            return P(SelecteurPiece(),Trou(0,13),CarteLecture(true),Trou(0,18),Boite(P(T("Rechercher sur Qobuz",19,Encre,650),Trou(0,6),
+            actualiserVue+=ActualiserAjouts;
+            return P(SelecteurPiece(),Trou(0,13),CarteLecture(true),OptionsLecture(),Trou(0,15),Boite(P(T("Rechercher sur Qobuz",19,Encre,650),Trou(0,6),
                 T("Choisissez une catégorie, puis saisissez un nom ou un titre.",14,Gris),Trou(0,15),g,Trou(0,15),listeResultats)));
         }
         private void Rechercher(){
@@ -187,8 +190,16 @@ namespace StudioMaison
                 if(r.Oui("ok"))Effacer();Resultats();
             },false);
         }
+        private void ActualiserAjouts(){
+            bool unique=SelectionIndividuelle();
+            foreach(var bouton in ajoutsFile){
+                bouton.Visibility=unique?Visibility.Visible:Visibility.Collapsed;
+                bouton.IsEnabled=etat.Oui("lecteur")&&etat.Oui("qobuz");
+            }
+        }
         private void Resultats(){
             listeResultats.Children.Clear();
+            ajoutsFile.Clear();
             if(derniersResultats==null) {
                 listeResultats.Children.Add(Aide("Écouter remplace la file de chaque pièce sélectionnée. Changer la sélection laisse les lectures en cours."));
                 return;
@@ -200,11 +211,22 @@ namespace StudioMaison
                 var info=String.Join("  ·  ",new[]{rec.Lire("artiste"),rec.Lire("album"),rec.Nombre("duree")>0?Temps(rec.Nombre("duree")):""}.Where(s=>s.Length!=0).Distinct());
                 var section=Colonnes(38,13,-1,14,0);
                 Placer(section,Badge("note",37));Placer(section,P(Ligne(rec.Lire("titre"),15,Encre,600),Ligne(info,13,Gris)),2);
-                var b=Bouton("Écouter",()=>Choisir(rec.Lire("cle")),false,"play");Placer(section,b,4);
+                var b=Bouton("Écouter",()=>Choisir(rec.Lire("cle")),false,"play");
+                if(typeResultat=="Titre"){
+                    string cle=rec.Lire("cle"),valeur=rechercheResultat;
+                    var ajouter=Lien("Ajouter à la file",()=>OptionLecteur("Ajouter",valeur,cle),"plus");
+                    ajouter.Margin=M(0,0,9,0);
+                    ajouter.ToolTip="Ajouter ce titre à la fin de la file sans remplacer la lecture.";
+                    AutomationProperties.SetHelpText(ajouter,rec.Lire("titre")+" · "+rec.Lire("artiste"));
+                    ajoutsFile.Add(ajouter);
+                    Placer(section,H(ajouter,b),4);
+                }
+                else Placer(section,b,4);
                 listeResultats.Children.Add(Filet());listeResultats.Children.Add(section);n++;
             }
             if(n==0)listeResultats.Children.Add(T("Aucun résultat disponible. Essayez un autre nom.",14,Gris));
             else listeResultats.Children.Insert(0,T(n+" résultat"+(n>1?"s":"")+" pour « "+rechercheResultat+" »  ·  Écouter remplacera la file de chaque pièce sélectionnée.",13,Gris,500));
+            ActualiserAjouts();
         }
         private void Choisir(string cle){
             if(!groupeLecteur&&!etat.Oui("lecteur")){Afficher("Le lecteur est indisponible. Vérifiez la sortie dans Pièces.",true);return;}
