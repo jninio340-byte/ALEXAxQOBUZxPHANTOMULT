@@ -26,6 +26,7 @@ namespace StudioMaison
             "pilote/zones_ha.py", "pilote/modele_pieces.py", "pilote/groupes_pc.py",
             "pilote/commandes_pc.py", "pilote/lexique_pc.py", "pilote/memoire_pc.py",
             "pilote/options_pc.py", "pilote/testeur_vocal.py", "pilote/transfert_pc.py",
+            "pilote/dialogue_pc.py", "pilote/interruption_pc.py", "pilote/raccourcis_pc.py",
             "pilote/relais_pc.js", "pilote/fr-FR.json", "pilote/acces_pc.py", "pilote/connexion_pc.py",
             "pilote/console_pc.py", "pilote/controle_pc.py", "pilote/processus_pc.py", "pilote/sendspin_pc.py",
             "pilote/surveillance_pc.py", "pilote/lambda_function.py", "windows/Preparer-Foyer.ps1",

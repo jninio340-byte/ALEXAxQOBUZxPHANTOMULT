@@ -58,6 +58,34 @@ test("Ne transmettre que les valeurs vocales et jamais un identifiant de lecteur
   });
 });
 
+test("Conversation liée au compte, à la session et à l’Echo sans identifiants en clair", () => {
+  const e=exemple();
+  e.session.sessionId="session.test.exemple";
+  e.session.new=true;
+  e.request.type="LaunchRequest";
+  const initial=reduire(e,skill).demande;
+  assert.match(initial.session,/^[a-f0-9]{64}$/);
+  assert.match(initial.appareil,/^[a-f0-9]{64}$/);
+  assert.equal(initial.debut,true);
+  for (const secret of [e.session.sessionId,compte,e.context.System.device.deviceId,"jeton-fictif"])
+    assert.ok(!JSON.stringify(initial).includes(secret));
+  e.session.new=false;
+  e.request.type="SessionEndedRequest";
+  assert.equal(reduire(e,skill).demande.session,initial.session);
+  e.context.System.device.deviceId="autre-echo";
+  assert.notEqual(reduire(e,skill).demande.appareil,initial.appareil);
+  e.context.System.device.deviceId="appareil-fictif";
+  e.session.sessionId="session.test.suivante";
+  assert.notEqual(reduire(e,skill).demande.session,initial.session);
+  assert.equal(reduire(e,skill).demande.appareil,initial.appareil);
+  e.session.user.userId="autre-compte";
+  assert.notEqual(reduire(e,skill).demande.appareil,initial.appareil);
+  for (const invalide of ["",1,"a".repeat(2049)]){
+    e.session.sessionId=invalide;
+    assert.throws(()=>reduire(e,skill));
+  }
+});
+
 test("Refus des enveloppes incohérentes, expirées ou antidatées dans le futur", () => {
   for (const modification of [
     {locale:"en-US"}, {type:"AudioPlayer.PlaybackStarted"}, {requestId:""}, {requestId:11},

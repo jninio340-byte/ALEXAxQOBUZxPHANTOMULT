@@ -4,6 +4,7 @@ import unicodedata
 
 from controle_pc import resultats_qobuz
 from groupes_pc import commande_groupe
+from interruption_pc import annuler as priorite_utilisateur
 from lambda_function import MEDIA, NAMES, Refus
 from memoire_pc import annuler, derniere_piece, memoriser, programmer
 from modele_pieces import zones_actives
@@ -14,7 +15,7 @@ from transfert_pc import transferer
 
 def modele_actuel(profil):
     preuve = profil.get("modele_alexa")
-    return bool(isinstance(preuve, dict) and preuve.get("version") == "1.3"
+    return bool(isinstance(preuve, dict) and preuve.get("version") in ("1.3", "1.4")
                 and preuve.get("skill") == profil.get("skill")
                 and preuve.get("serveur") == profil.get("serveur")
                 and profil.get("zones_alexa") and zones_actives(profil))
@@ -28,6 +29,7 @@ def option(service, profil, zone, operation, valeur="", selection=None):
     if selection is not None and operation != "Ajouter":
         raise Refus("Sélection inattendue pour cette commande.")
     if operation in OPTIONS:
+        priorite_utilisateur(profil, [zone], operation)
         return option_pc(service, profil, zone, operation, valeur, selection=selection)
     if operation == "Minuterie":
         if not isinstance(valeur, str) or not re.fullmatch(r"[0-9]{1,3}", valeur):
@@ -36,6 +38,7 @@ def option(service, profil, zone, operation, valeur="", selection=None):
     if operation == "AnnulerMinuterie":
         return annuler(profil, zone)
     if operation == "Transferer" and isinstance(valeur, str) and valeur in zones:
+        priorite_utilisateur(profil, [zone, valeur], operation)
         return transferer(service, profil, zone, valeur)
     raise Refus("Vérifiez la commande et la pièce de destination.")
 
@@ -96,6 +99,7 @@ def executer_voix(service, profil, demande):
         message = option(service, profil, zone, operation, cible)
         zone = cible
     elif operation + "Salon" in NAMES:
+        priorite_utilisateur(profil, zones if partout else [zone], operation)
         # Le moteur a un nom d’opération historique. Seules les pièces choisies
         # localement déterminent les destinations réelles.
         intention = {"name": operation + "Salon"}

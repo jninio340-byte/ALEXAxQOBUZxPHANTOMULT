@@ -6,6 +6,7 @@ import modele_pieces as voix
 from connexion_pc import ErreurPC
 from console_pc import ask, manifeste
 from lambda_function import Refus
+from raccourcis_pc import decoder_raccourci, nom_intention, selectionner
 
 
 _LIBELLES = {
@@ -30,9 +31,10 @@ class Cas:
     zone: str
     valeur: str = ""
     alternative: str = ""
+    raccourci: str = ""
 
 
-def _cas(zones):
+def _cas(zones, raccourcis=()):
     """Rejouer les confusions précédentes, puis vérifier le nom de chaque autre pièce."""
     zone = zones[0]
     formes = list(voix._formulations(zone))
@@ -58,7 +60,10 @@ def _cas(zones):
         Cas(f"passe au titre précédent {lieu}", "Precedent", zone),
         Cas(f"arrête la musique {lieu}", "Arreter", zone),
     ]
-    return cas + [Cas(voix.exemple(z), "Titre", z, "get lucky") for z in zones[1:]]
+    cas.extend(Cas(voix.exemple(z), "Titre", z, "get lucky") for z in zones[1:])
+    cas.extend(Cas(r["phrase"], r["action"], r["zone"], r["valeur"].casefold(),
+                   raccourci=nom_intention(r)) for r in sorted(raccourcis, key=nom_intention))
+    return cas
 
 
 def _configuration(profil):
@@ -66,11 +71,14 @@ def _configuration(profil):
     preuve = profil.get("modele_alexa")
     skill = profil.get("skill")
     if (not isinstance(skill, str) or not assistant.SKILL.fullmatch(skill)
-            or not isinstance(preuve, dict) or preuve.get("version") != "1.3"
+            or not isinstance(preuve, dict) or preuve.get("version") not in ("1.3", "1.4")
             or not isinstance(zones, list) or not zones
             or set(zones) != set(voix.zones_actives(profil))):
         raise Refus(_SYNCHRO)
-    modele = voix.generer(zones)["interactionModel"]
+    raccourcis = selectionner(profil, zones)
+    if sorted(raccourcis, key=nom_intention) != sorted(profil.get("raccourcis_alexa", []), key=nom_intention):
+        raise Refus(_SYNCHRO)
+    modele = voix.generer(zones, raccourcis)["interactionModel"]
     normalise = assistant._normaliser(modele)
     if (not normalise or normalise[0] != "studio maison"
             or preuve.get("empreinte") != assistant._empreinte(normalise)):
@@ -94,7 +102,7 @@ def _verifier_amazon(skill, normalise):
         raise Refus("Attendez la confirmation de compilation dans la console Amazon et relancez le test.")
 
 
-def _local(modele, zones):
+def _local(modele, zones, profil=None):
     """Résoudre chaque intention avec de faux paramètres, sans ouvrir de lecteur."""
     valeurs = dict(recherche="get lucky", niveau="4", minutes="10",
                    zone=zones[0], destination=zones[-1])
@@ -104,6 +112,12 @@ def _local(modele, zones):
     for intention in modele["languageModel"]["intents"]:
         nom = intention["name"]
         if nom.startswith("AMAZON."):
+            continue
+        if nom.startswith("Raccourci"):
+            if not profil or intention.get("slots") or len(intention.get("samples", [])) != 1:
+                raise Refus(_SYNCHRO)
+            decoder_raccourci({"name": nom}, profil)
+            nombre += 1
             continue
         slots = {s["name"]: {"value": valeurs[s["name"]]} for s in intention.get("slots", [])}
         if len(zones) == 1 and nom in ("TransfererIci", "TransfererPiece"):
@@ -132,9 +146,10 @@ def preparer(profil):
     """Vérifier la correspondance avec le brouillon avant toute phrase de test."""
     try:
         skill, zones, modele, normalise, version = _configuration(profil)
-        local = _local(modele, zones)
+        local = _local(modele, zones, profil)
         _verifier_amazon(skill, normalise)
-        return dict(ok=True, message="", total=len(_cas(zones)), local=local, version=version)
+        return dict(ok=True, message="", total=len(_cas(zones, profil.get("raccourcis_alexa", []))),
+                    local=local, version=version)
     except Refus as erreur:
         return dict(ok=False, message=str(erreur), total=0, local=0, version="")
     except (ErreurPC, KeyError, TypeError, ValueError, OSError, AttributeError, IndexError):
@@ -148,7 +163,7 @@ def _libelle(action, zone, valeur=""):
     return " · ".join(t for t in (_LIBELLES[action], lieu, valeur) if t)
 
 
-def _comparer(cas, corps, zones):
+def _comparer(cas, corps, zones, profil=None):
     if not isinstance(corps, dict) or not ("selectedIntent" in corps or "sessionEnded" in corps):
         raise ErreurPC(_ECHEC)
     choix = corps.get("selectedIntent") or {}
@@ -164,7 +179,11 @@ def _comparer(cas, corps, zones):
         if isinstance(valeur, str):
             slots[champ] = {"value": valeur}
     try:
-        commande = voix.decoder(dict(name=nom, slots=slots), zones)
+        intention = dict(name=nom, slots=slots)
+        if nom.startswith("Raccourci"):
+            commande = decoder_raccourci(intention, profil or {})
+        else:
+            commande = voix.decoder(intention, zones)
     except Refus:
         return "refus", "Commande refusée par le relais"
     action, zone = commande["action"], commande["zone"]
@@ -172,7 +191,8 @@ def _comparer(cas, corps, zones):
         return "refus", "Commande inconnue"
     # Ne jamais afficher du texte libre reçu d’Amazon, même en cas d’écart.
     identique = " ".join((commande.get("valeur") or "").casefold().split()) == cas.valeur
-    conforme = action == cas.action and zone == cas.zone and identique and not commande.get("destination")
+    conforme = (action == cas.action and zone == cas.zone and identique and not commande.get("destination")
+                and (nom if nom.startswith("Raccourci") else "") == cas.raccourci)
     observe = _libelle(action, zone, cas.valeur if identique else "paramètre différent")
     return ("conforme" if conforme else "confusion"), observe
 
@@ -184,7 +204,7 @@ def tester(profil, version, index):
         return dict(ok=False, message="Indice de phrase invalide.", index=-1, total=0)
     try:
         skill, zones, _, normalise, actuelle = _configuration(profil)
-        cas = _cas(zones)
+        cas = _cas(zones, profil.get("raccourcis_alexa", []))
         total = len(cas)
         if actuelle != version or not 0 <= index < total:
             raise Refus("La série de test a changé. Relancez le contrôle depuis le début.")
@@ -193,7 +213,7 @@ def tester(profil, version, index):
                       "--full-response")
         if reponse.get("statusCode") != 200:
             raise ErreurPC(_ECHEC)
-        classe, observe = _comparer(cible, reponse["body"], zones)
+        classe, observe = _comparer(cible, reponse["body"], zones, profil)
         if index + 1 == total:
             _verifier_amazon(skill, normalise)
         conforme = classe == "conforme"

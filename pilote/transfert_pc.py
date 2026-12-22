@@ -26,6 +26,8 @@ def _lecteurs(service, profil, depart, arrivee):
             raise Refus("Allumez les deux lecteurs et attendez la fin des annonces.")
         if not 0 <= _volume(joueur) <= piece["plafond"]:
             raise Refus("Vérifiez les volumes et les plafonds des deux pièces avant le transfert.")
+    if joueurs[origine].get("playback_state") == "paused":
+        raise Refus("Reprenez la lecture dans la pièce de départ avant le transfert.")
     if (joueurs[origine].get("playback_state") != "playing"
             or joueurs[origine].get("active_source") != origine):
         raise Refus(_SOURCE)

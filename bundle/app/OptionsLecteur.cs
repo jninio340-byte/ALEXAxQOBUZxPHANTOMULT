@@ -137,7 +137,7 @@ namespace StudioMaison
                 modes.IsEnabled=actif;
                 info.IsEnabled=favori.IsEnabled=etat.Lire("titre").Length>0;
                 etatSon.Text=etat.Oui("muet")?"Son coupé":etat.Nombre("volume")==0?"Niveau à zéro. Utilisez + pour le remonter.":"";
-                delai.Text=!etat.Oui("relais")?"Démarrez le relais 1.3.":reste>0?"Arrêt dans "+reste+" min":"De 1 à 180 minutes";
+                delai.Text=!etat.Oui("relais")?"Démarrez le relais.":reste>0?"Arrêt dans "+reste+" min":"De 1 à 180 minutes";
                 programmer.IsEnabled=minutes.IsEnabled=etat.Oui("relais")&&actif;
                 annuler.IsEnabled=reste>0;
                 bool possible=destination.Items.Count>1&&actif&&etat.Lire("lecture")=="playing";

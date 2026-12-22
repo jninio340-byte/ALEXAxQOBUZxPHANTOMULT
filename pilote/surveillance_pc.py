@@ -9,6 +9,7 @@ import time
 from acces_pc import assurer_acces
 from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, dossier_pc, enregistrer_profil
 from console_pc import restaurer, verifier_routage
+from interruption_pc import surveiller_interruptions
 from lambda_function import Refus
 from memoire_pc import surveiller_minuteries
 from pieces_pc import resume_pieces
@@ -160,7 +161,7 @@ class Surveillance:
             self.etat("lecteur autonome à associer")
             raise ErreurPC("Associez le lecteur autonome avant le démarrage automatique.")
         try:
-            with surveiller_minuteries(self.profil, self.arret):
+            with surveiller_minuteries(self.profil, self.arret), surveiller_interruptions(self.profil, self.arret):
                 self._boucle(session)
         except KeyboardInterrupt:
             self.arret.touch()

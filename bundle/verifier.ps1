@@ -124,6 +124,11 @@ import controle_pc, lambda_function, processus_pc, sendspin_pc, simulateur, simu
 import pieces_pc, tunnel_pc
 import modele_pieces, groupes_pc, zones_ha
 import commandes_pc, lexique_pc, memoire_pc, options_pc, testeur_vocal, transfert_pc
+import dialogue_pc, interruption_pc, raccourcis_pc
+assert not dialogue_pc.etat_dialogue({})["conversation"]["enchainer"]
+assert dialogue_pc.etat_dialogue({})["conversation"]["mode"] == "aucun"
+assert callable(interruption_pc.surveiller_interruptions)
+assert any(a["action"] == "Pause" for a in raccourcis_pc.actions_raccourcis())
 zones = zones_ha.importer_zones({},'["Salon","Cuisine","Bureau"]')
 assert zones == ["Bureau","Cuisine","Salon"]
 personnalise = modele_pieces.generer(zones)["interactionModel"]

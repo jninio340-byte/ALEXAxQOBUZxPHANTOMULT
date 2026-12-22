@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -14,10 +15,13 @@ from connexion_pc import (ErreurPC, MusicAssistant, adresse_privee, charger_prof
                           dossier_pc, enregistrer_profil)
 from console_pc import manifeste
 from controle_pc import commande_pc, resultats_qobuz, verifier_destination
+from dialogue_pc import configurer_dialogue, contexte_dialogue, etat_dialogue
+from interruption_pc import annuler as priorite_utilisateur, ouvrir as interrompre
 from lambda_function import MEDIA, NAMES, Refus
 from modele_pieces import MAX_PIECES_ALEXA, exemple, zones_actives
 from pieces_pc import (commande_pieces, configurer_pieces, destination, inventaire,
                        resume_pieces)
+from raccourcis_pc import actions_raccourcis, decrire_raccourcis, valider_raccourcis
 from sendspin_pc import _programme, verifier_sortie
 from tunnel_pc import configurer_tunnel, etat_tunnel
 from zones_ha import importer_zones
@@ -188,6 +192,8 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         resultat["max_alexa"] = MAX_PIECES_ALEXA
         choix = next((p for p in pieces if p["zone"] == piece), pieces[0] if pieces else None)
         resultat.update(etat_tunnel(profil))
+        resultat.update(etat_dialogue(profil))
+        resultat.update(raccourcis=decrire_raccourcis(profil), actions_raccourcis=actions_raccourcis())
         resultat.update(pieces=pieces, piece=choix["zone"] if choix else "",
                         zones_alexa=zones_actives(profil), synchronise="zones_alexa" in profil,
                         plafond=choix["plafond"] if choix else 5,
@@ -271,6 +277,7 @@ def commande(requete):
         fiches = [dict(_fiche(piste), cle=cle) for cle, piste in
                   resultats_qobuz(service, profil["qobuz"], MEDIA[operation], valeur)]
         return dict(ok=True, resultats=fiches, message="" if fiches else "Aucun résultat disponible sur Qobuz.")
+    priorite_utilisateur(profil, zones, operation)
     if "pieces" in profil:
         if groupe:
             from groupes_pc import commande_groupe
@@ -372,6 +379,20 @@ def executer(requete):
         return dict(ok=True, zones=zones, message="" if zones else "Aucune pièce trouvée dans Home Assistant.")
     if action == "bilan":
         return bilan()
+    if action in ("conversation", "detecter_echo", "associer_echo", "oublier_echo", "annuler_echo"):
+        if action == "detecter_echo" and not relais_actif():
+            raise Refus("Démarrez le relais 1.4 avant de détecter un Echo.")
+        return configurer_dialogue(charger_profil(), requete)
+    if action == "reveil_local":
+        profil = charger_profil()
+        zone, duree = requete.get("zone"), requete.get("duree")
+        reglage, _ = contexte_dialogue(profil, None)
+        if (not isinstance(zone, str) or zone not in reglage["zones"] or reglage["mode"] == "aucun"
+                or type(duree) is not int or not 3 <= duree <= 20 or not relais_actif()):
+            raise Refus("Vérifiez la pièce, le mode de conversation et le relais.")
+        if not interrompre(profil, secrets.token_hex(32), [zone], dict(reglage, duree=duree), local=True):
+            raise Refus("Interruption indisponible ou déjà gérée par la conversation.")
+        return dict(ok=True, message="Mot détecté. Vérification du lecteur de la pièce.")
     if action in ("preparer_voix", "tester_voix"):
         from testeur_vocal import preparer, tester
         profil = charger_profil()
@@ -394,7 +415,7 @@ def executer(requete):
     if action == "enceintes":
         profil = charger_profil()
         return dict(ok=True, message="", **inventaire(_service(profil), profil))
-    if action in ("pieces", "tunnel", "synchroniser"):
+    if action in ("pieces", "tunnel", "synchroniser", "raccourcis"):
         with verrou(modifier=True) as libre:
             if not libre:
                 raise Refus("Arrêtez le relais avant de modifier cette configuration.")
@@ -409,12 +430,31 @@ def executer(requete):
                                              requete.get("jeton", ""))
                 return dict(ok=True, message="Configuration enregistrée. Démarrez le relais.", **resultat)
             if profil.get("temporaire"):
-                raise Refus("Restaurez la destination Alexa avant de modifier les pièces.")
+                raise Refus("Restaurez la destination Alexa avant de modifier les pièces ou les raccourcis.")
+            if action == "raccourcis":
+                lignes = valider_raccourcis(profil, requete.get("raccourcis"))
+                modifie = dict(profil, raccourcis=lignes)
+                enregistrer_profil(modifie)
+                return dict(ok=True, raccourcis=decrire_raccourcis(modifie),
+                            message="Raccourcis enregistrés. Synchronisez la sélection dans Commandes Alexa.")
             modifie = configurer_pieces(_service(profil), profil, requete.get("pieces"))
             pieces = resume_pieces(modifie)
+            # Ne jamais reporter une phrase vocale sur une autre sortie ni
+            # lui conserver une consigne de volume supérieure au nouveau plafond.
+            avant = {p["zone"]: p["cle"] for p in resume_pieces(profil)}
+            apres = {p["zone"]: p for p in pieces}
+            for champ in ("raccourcis", "raccourcis_alexa"):
+                if champ in profil:
+                    modifie[champ] = [r for r in profil[champ] if r["zone"] in apres
+                                      and avant.get(r["zone"]) == apres[r["zone"]]["cle"]
+                                      and (r["action"] != "Volume"
+                                           or int(r["valeur"]) <= apres[r["zone"]]["plafond"])]
+            retires = len(profil.get("raccourcis", [])) - len(modifie.get("raccourcis", []))
             enregistrer_profil(modifie)
             message = ("Pièces enregistrées. Vérifiez les noms à synchroniser dans Commandes Alexa."
                        if pieces else "Toutes les pièces ont été retirées. Les lecteurs restent dans Music Assistant.")
+            if retires:
+                message += f" Raccourcis devenus incompatibles retirés : {retires}. Resynchronisez Alexa."
             return dict(ok=True, pieces=pieces, message=message)
     if action == "sorties":
         choix = sorties()
@@ -446,6 +486,8 @@ def executer(requete):
                 profil.pop("zones_alexa", None)
                 profil.pop("modele_alexa", None)
                 profil.pop("tentative_alexa", None)
+                profil.pop("raccourcis", None)
+                profil.pop("raccourcis_alexa", None)
                 enregistrer_profil(dict(profil, skill=skill))
                 return dict(ok=True, message="Skill modifiée. Relancez le relais pour vérifier son compte.")
         if not isinstance(requete.get("adresse"), str):

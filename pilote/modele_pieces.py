@@ -174,7 +174,7 @@ def _ajouter(sorties, expressions, nom, echantillons):
     sorties.append(intention)
 
 
-def generer(zones):
+def generer(zones, raccourcis=None):
     """Créer le modèle fr-FR de cette installation, sans modifier fr-FR.json."""
     pieces = _zones(zones)
     modele = json.loads(MODELE.read_bytes())
@@ -217,6 +217,9 @@ def generer(zones):
     _ajouter(sorties, expressions, "TransfererIci",
              (f"{v} {d}" for v in verbes for d in destinations))
     langue["intents"] = sorties
+    if raccourcis is not None:
+        from raccourcis_pc import ajouter_au_modele
+        ajouter_au_modele(langue, zones, raccourcis)
     if len(sorties) > 250 or len(json.dumps(modele, ensure_ascii=False).encode()) > 1_500_000:
         raise Refus("Le modèle dépasse la limite Amazon. Sélectionnez moins de pièces pour Alexa.")
     return modele

@@ -53,6 +53,16 @@ namespace StudioMaison
                 {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
                 {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:piece=="Bureau"?4:7},
                 {"zones_alexa",new[]{"Salon","Cuisine"}},{"max_alexa",20},{"a_associer",Profil?1:0},
+                {"conversation",new Etat{{"enchainer",true},{"mode","attenuation"},{"reduction",60},
+                    {"reprise",true},{"delai",2},{"zones",new[]{"Salon","Cuisine"}}}},
+                {"echos",new[]{new Etat{{"cle","demo"},{"nom","Echo du salon"},{"zone","Salon"},{"valide",true}}}},
+                {"actions_raccourcis",new[]{
+                    new Etat{{"action","Playlist"},{"libelle","Jouer une playlist"},{"champ","recherche"}},
+                    new Etat{{"action","Pause"},{"libelle","Pause"},{"champ",""}},
+                    new Etat{{"action","Volume"},{"libelle","Régler le volume"},{"champ","niveau"}}}},
+                {"raccourcis",new[]{
+                    new Etat{{"phrase","ambiance jazz"},{"action","Playlist"},{"zone","Salon"},{"valeur","Jazz"},{"actif",true},{"routine","dis à studio maison ambiance jazz"}},
+                    new Etat{{"phrase","pause café"},{"action","Pause"},{"zone","Cuisine"},{"valeur",""},{"actif",false},{"routine","dis à studio maison pause café"}}}},
                 {"modele_actuel",Profil},{"synchronise",Profil},{"muet",false},{"aleatoire",false},{"repetition","off"},{"minuterie",0},
                 {"groupe",args.Oui("groupe")},{"nomGroupe",args.Oui("groupe")?"Rez-de-chaussée":""},
                 {"pieces",new[]{new Etat{{"zone","Salon"},{"cle","pc"},{"nom","Ce PC"},{"plafond",5},{"exemple","joue au salon le titre get lucky"}},
@@ -149,9 +159,17 @@ namespace StudioMaison
                 Cliquer("Tout décocher");
                 if(Elements<Button>(this).Any(b=>AutomationProperties.GetName(b)=="Synchroniser la sélection"&&b.IsEnabled))throw new Exception("Sélection vide acceptée");
                 Cliquer("Tout cocher");
+                Aller(9);capture("raccourcis");Cliquer("Nouveau raccourci");capture("nouveau-raccourci");Cliquer("Annuler");
                 Aller(6);capture("tunnel");defilement.ScrollToEnd();capture("tunnel-formulaire");
                 services.Relais=true;ChangerEtat(services.Appel("etat").Result);
+                Aller(8);capture("conversation");
+                if(modificationsConversation)throw new Exception("Le chargement modifie la conversation.");
+                Aller(10);capture("ecoute-locale");
+                if(services.Appels.Contains("reveil_local")||Elements<Button>(this).Any(b=>
+                    AutomationProperties.GetName(b)=="Activer le micro"&&b.IsEnabled))
+                    throw new Exception("Activation du microphone sans accord.");
                 Width=930;Height=670;Aller(0);capture("compact");
+                Aller(8);capture("conversation-compact");Aller(9);capture("raccourcis-compact");Aller(10);capture("ecoute-compact");
                 Aller(5);capture("pieces-compact");Aller(6);capture("tunnel-compact");
             }
             Close();
@@ -179,7 +197,7 @@ namespace StudioMaison
                 foreach(bool p in new[]{true,false}){
                     var moteur=new ServicesFictifs(p);var b=new Bureau(moteur);b.Essai(args[0],moteur);
                 }
-                Console.WriteLine("OK. Foyer vierge et actif, pièces dynamiques, sélection Alexa, multiroom, file commune, plafond, tunnel et bilan simulés, captures WPF.");
+                Console.WriteLine("OK. Foyer vierge et actif, conversation, Echo et raccourcis fictifs, micro inactif, lecteur, options et tests Alexa simulés, captures WPF.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

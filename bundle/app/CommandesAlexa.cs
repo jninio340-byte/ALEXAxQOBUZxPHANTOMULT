@@ -26,7 +26,7 @@ namespace StudioMaison
             var aide=T("",14,Gris);
             var maj=Bouton("Synchroniser la sélection",()=>{
                 var selection=cases.Where(c=>c.IsChecked==true).Select(c=>(string)c.Tag).ToArray();
-                if(!Confirmer("Envoyer à Amazon les noms des "+selection.Length+" pièces cochées et leurs phrases en français ? "+
+                if(!Confirmer("Envoyer à Amazon les noms des "+selection.Length+" pièces cochées, leurs phrases en français et les formulations de leurs raccourcis ? "+
                    "La skill Studio Maison de développement utilisera uniquement cette sélection. Les modèles personnalisés restent protégés."))return;
                 _=ActionLocale("Synchronisation avec Amazon et compilation des commandes en français…",
                     ()=>service.Appel("synchroniser",new {zones=selection},320),r=>{
@@ -73,7 +73,7 @@ namespace StudioMaison
                 Lien("Tout décocher",()=>{foreach(var c in cases)c.IsChecked=false;},"minus"));
             var configuration=P(
                 Boite(P(Duo(P(T("Pièces à commander",19,Encre,650),Trou(0,5),
-                    T("Les noms cochés et les phrases associées seront envoyés à la skill de développement du foyer.",14,Gris)),
+                    T("Les noms cochés et les phrases des raccourcis correspondants seront envoyés à la skill de développement du foyer.",14,Gris)),
                     Lien("Modifier les pièces",()=>Aller(5),"speaker")),
                     Trou(0,12),Duo(choix,nombre),liste,Filet(),
                     Duo(aide,maj),Trou(0,12),

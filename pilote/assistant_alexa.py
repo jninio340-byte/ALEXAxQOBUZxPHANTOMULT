@@ -12,6 +12,7 @@ from console_pc import PROFIL_ASK, ask, manifeste
 from lambda_function import Refus
 from modele_pieces import MODELE, generer
 from pieces_pc import resume_pieces
+from raccourcis_pc import selectionner
 
 
 SKILL = re.compile(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
@@ -240,7 +241,8 @@ def synchroniser(profil, zones):
         autorisees = {p["zone"] for p in resume_pieces(profil)}
         if not isinstance(zones, list) or not all(isinstance(z, str) and z in autorisees for z in zones):
             return echec("Enregistrez les pièces du foyer avant de les synchroniser.")
-        modele = generer(zones)
+        raccourcis = selectionner(profil, zones)
+        modele = generer(zones, raccourcis)
         local = _normaliser(modele["interactionModel"])
         if not local or local[0] != "studio maison":
             return echec("Le modèle français du kit n’est pas reconnu. Vérifiez l’installation.")
@@ -260,8 +262,10 @@ def synchroniser(profil, zones):
         confirmation = _confirmer_compilation(skill, local, (intention["samples"][0], intention["name"]), statut)
         if not confirmation["ok"]:
             return echec(confirmation["message"])
-        preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local), version="1.3")
-        nouveau = dict(profil, zones_alexa=zones.copy(), modele_alexa=preuve)
+        preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local),
+                      version="1.4" if raccourcis else "1.3")
+        nouveau = dict(profil, zones_alexa=zones.copy(), modele_alexa=preuve,
+                       raccourcis_alexa=raccourcis)
         nouveau.pop("tentative_alexa", None)
         enregistrer_profil(nouveau)
         profil.pop("tentative_alexa", None)

@@ -53,7 +53,7 @@ try {
         'System.Security', 'System.Web', 'System.Web.Extensions', 'System.Windows.Forms',
         'System.Xaml', 'System.Xml', 'System.Xml.Linq', 'Microsoft.CSharp',
         'WPF\PresentationFramework', 'WPF\PresentationCore', 'WPF\WindowsBase',
-        'WPF\WindowsFormsIntegration', 'WPF\UIAutomationTypes', 'WPF\UIAutomationProvider'
+        'WPF\WindowsFormsIntegration', 'WPF\UIAutomationTypes', 'WPF\UIAutomationProvider', 'WPF\System.Speech'
     )
     $options = @(
         '/nologo', '/noconfig', '/nostdlib+', '/target:winexe', '/platform:x64',

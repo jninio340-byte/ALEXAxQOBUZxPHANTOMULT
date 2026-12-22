@@ -1,4 +1,4 @@
-﻿STUDIO MAISON 1.3   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.4   /   Windows 10 ou 11 x64
 
 Installation avec StudioMaison.exe
 
@@ -20,11 +20,13 @@ Dans Audio, associez le serveur. Le lecteur Web est facultatif.
   peut servir dans une seule pièce. Enregistrez les pièces.
 - Réglez les plafonds en commençant à faible volume. Le plafond initial est
   de 5 % et se règle de 1 à 5 % sur le PC et de 1 à 15 % sur le réseau.
-- Relais arrêté, ouvrez Commandes Alexa et cochez de 1 à 20 pièces.
-  Cliquez sur « Synchroniser la sélection » puis confirmez l’envoi à
-  Amazon des phrases contenant ces noms. Attendez la compilation.
-  Synchronisez au moins une fois avec la version 1.3, même pour des noms
-  inchangés, puis recommencez si vous modifiez les pièces vocales.
+- Relais arrêté, ajoutez si besoin vos phrases fixes dans Raccourcis.
+  Ouvrez Commandes Alexa et cochez de 1 à 20 pièces. Cliquez sur
+  « Synchroniser la sélection » puis confirmez l’envoi à Amazon des
+  noms et des phrases correspondantes. Attendez la compilation.
+  Un modèle 1.3 déjà synchronisé reste utilisable si vous conservez les
+  mêmes pièces sans raccourci. Synchronisez à nouveau après toute
+  modification des pièces vocales ou des raccourcis.
   Utilisez « Tester les phrases » pour vérifier les demandes écrites
   sans diffuser de musique. Examinez les écarts avant les essais réels.
 - Dans Tunnel Alexa, gardez le tunnel rapide ou configurez un tunnel nommé
@@ -39,17 +41,42 @@ décalées ou limitées par le service musical. L’option « File commune
 Music Assistant » exige un groupe permanent composé exactement de ces
 lecteurs, sans membres dynamiques. Réglez les volumes individuellement.
 À la voix, « partout » cible toutes les pièces synchronisées avec Alexa.
-Pour contrôler une seule pièce, nommez-la. Une commande courte peut
-reprendre la dernière pièce vocale commandée avec succès.
+Pour contrôler une seule pièce, nommez-la. Sans pièce nommée, un Echo
+associé commande sa pièce. Sinon, le relais utilise la dernière pièce
+vocale commandée avec succès ou la seule pièce vocale disponible.
 
 Dans Commandes Alexa, ouvrez « Voir les exemples ». Pour essayer la lecture
-dans la console Amazon, dites « ouvre studio maison », puis une phrase de
+dans la console Amazon, tapez « studio maison », puis une phrase de
 votre foyer. Si le salon est configuré, « arrête la musique au salon »
 arrête la lecture. « Stop » seul ferme le dialogue.
 
+Options de conversation
+
+- Dans Conversation, activez « Enchaîner les commandes » et enregistrez.
+  Dites « Alexa, Studio Maison », attendez la réponse puis enchaînez vos
+  demandes tant qu’Alexa écoute. Après quelques secondes de silence,
+  rouvrez la skill.
+- Pour associer un Echo, cliquez sur « Détecter un Echo » avec le relais
+  connecté. Ouvrez Studio Maison sur un seul Echo dans les 90 secondes.
+  Nommez-le, choisissez sa pièce et cliquez sur « Associer cet Echo ».
+- Pour interrompre la musique à l’ouverture de Studio Maison, choisissez
+  « Pause » ou « Atténuer » et les pièces concernées, puis enregistrez.
+  La réduction se règle de 20 à 100 %. Si la reprise automatique est
+  activée, le délai de 0 à 10 secondes commence à la fin du dialogue.
+  Une pause volontaire ou un arrêt doivent rester prioritaires.
+- Pour une phrase courte hors de la skill, utilisez « Copier » sur un
+  raccourci synchronisé. Dans l’application Alexa, créez manuellement
+  une routine vocale avec cette action personnalisée si elle est proposée.
+- L’Echo ne signale pas tous ses réveils à la skill. Pour détecter le mot
+  « Alexa » sur le micro du PC, utilisez Écoute locale avec votre accord
+  pour cette session. Choisissez une pièce et une durée de 3 à 20 s.
+  La détection peut se tromper. Le traitement reste sur le PC. Échap,
+  la réduction ou la fermeture de la fenêtre coupent l’écoute. Elle ne
+  démarre jamais automatiquement.
+
 Dans le lecteur, sélectionnez une seule pièce pour consulter les options
 de lecture, la sourdine, la répétition et la minuterie. Un arrêt programmé
-de 1 à 180 minutes requiert le relais automatique 1.3 en marche.
+de 1 à 180 minutes requiert le relais automatique en marche.
 Pour transférer la file Qobuz en lecture, vérifiez que les deux lecteurs
 sont allumés, indépendants et sous leurs plafonds. Le lecteur de destination
 doit être au repos et sa file doit être vide. Vérifiez le son sur place.

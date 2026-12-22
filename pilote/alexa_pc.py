@@ -14,8 +14,10 @@ from urllib.error import HTTPError, URLError
 
 from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
                           dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
-from console_pc import associer, changer_service, restaurer
+from console_pc import associer, changer_service, restaurer, sonde_en_cours
 from controle_pc import commande_pc
+from dialogue_pc import contexte_dialogue, lier_dialogue, observer_echo
+from interruption_pc import ouvrir, prolonger, terminer, annuler as priorite_utilisateur
 from lambda_function import NAMES, Refus
 from modele_pieces import exemple, resoudre, zones_actives
 from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
@@ -26,9 +28,9 @@ ACCUEIL = "Studio Maison est prêt. Dites, joue au salon le titre Get Lucky de D
 FERMER = {"AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"}
 
 
-def repondre(texte, ouvert=False):
+def repondre(texte, ouvert=False, relance=True):
     contenu = {"outputSpeech": {"type": "PlainText", "text": texte}, "shouldEndSession": not ouvert}
-    if ouvert:
+    if ouvert and relance:
         contenu["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": "Quelle commande musicale ?"}}
     return {"version": "1.0", "response": contenu}
 
@@ -42,49 +44,100 @@ def _accueil(profil):
     return f"Studio Maison est prêt. Dites, {exemple(zones[0])}."
 
 
+def _reference(demande, champ):
+    valeur = demande.get(champ)
+    return valeur if isinstance(valeur, str) and re.fullmatch(r"[a-f0-9]{64}", valeur) else None
+
+
+def _ouvrir_dialogue(profil, session, appareil, reglages, piece_echo):
+    if not session or sonde_en_cours():
+        return repondre(_accueil(profil), ouvert=True)
+    if appareil and observer_echo(profil, appareil):
+        return repondre("Appareil détecté. Confirmez sa pièce sur le PC.")
+    zones = reglages["zones"]
+    if piece_echo is not None:
+        zones = [piece_echo] if piece_echo in zones else []
+    if zones and reglages["mode"] != "aucun":
+        ouvrir(profil, session, zones, reglages)
+    texte = "Studio Maison est prêt." if reglages["enchainer"] else _accueil(profil)
+    return repondre(texte, ouvert=True, relance=not reglages["enchainer"])
+
+
+def _commande_dialogue(profil, intention, piece_echo):
+    from commandes_pc import executer_voix, modele_actuel
+    from modele_pieces import decoder
+    if not modele_actuel(profil):
+        raise Refus("Vérifiez les pièces du foyer dans Commandes Alexa.")
+    if intention["name"].startswith("Raccourci"):
+        from raccourcis_pc import decoder_raccourci
+        ordre = decoder_raccourci(intention, profil)
+    else:
+        # Décoder d’abord le modèle publié. Une pièce disparue ne doit
+        # jamais devenir implicite ou viser une autre pièce du foyer.
+        ordre = decoder(intention, profil["zones_alexa"])
+    if ordre["zone"] is None and piece_echo is not None:
+        if not piece_echo:
+            raise Refus("Réassociez cet Echo dans Conversation ou nommez la pièce.")
+        ordre["zone"] = piece_echo
+    if ordre["action"] == "AnnulerMinuterie":
+        return executer_voix(None, profil, ordre)
+    service = MusicAssistant(profil["adresse"], profil["jeton"])
+    service.verifier_serveur(profil["serveur"])
+    return executer_voix(service, profil, ordre)
+
+
 def traiter(demande):
+    session = None
+    enchainer = False
+
+    def retour(texte, fermer=False):
+        ouvert = enchainer and not fermer
+        # Si la skill ferme elle-même, Alexa n’envoie pas SessionEndedRequest.
+        if session and not ouvert:
+            terminer(profil, session)
+        return repondre(texte, ouvert=ouvert, relance=False)
+
     try:
         profil = charger_profil()
         if not isinstance(demande, dict) or demande.get("skill") != profil["skill"]:
             return repondre("Cette skill n’est pas autorisée.")
-        if demande.get("type") == "SessionEndedRequest":
-            return {"version": "1.0", "response": {}}
         compte = demande.get("compte")
         if not isinstance(compte, str) or not re.fullmatch("[a-f0-9]{64}", compte):
             return repondre("Compte Alexa absent.")
         if compte != profil.get("compte"):
             return repondre("Ce compte Alexa n’est pas associé à ce PC.")
+        session = _reference(demande, "session")
+        if demande.get("type") == "SessionEndedRequest":
+            if session:
+                terminer(profil, session)
+            return {"version": "1.0", "response": {}}
+        appareil = _reference(demande, "appareil")
+        reglages, piece_echo = contexte_dialogue(profil, appareil) if session else (None, None)
+        enchainer = bool(reglages and reglages["enchainer"])
         if demande.get("type") == "LaunchRequest":
-            return repondre(_accueil(profil), ouvert=True)
+            return _ouvrir_dialogue(profil, session, appareil, reglages, piece_echo)
         intention = demande.get("intent") or {}
         nom = intention.get("name")
         if demande.get("type") != "IntentRequest":
-            return repondre("Demande non reconnue.")
+            return retour("Demande non reconnue.", fermer=True)
         if nom in FERMER:
-            return repondre("À bientôt.")
+            return retour("À bientôt.", fermer=True)
+        if session:
+            prolonger(profil, session)
         if not isinstance(nom, str) or nom.startswith("AMAZON."):
-            return repondre(_accueil(profil), ouvert=True)
-        if (profil.get("modele_alexa") or {}).get("version") == "1.3":
-            from commandes_pc import executer_voix, modele_actuel
-            from modele_pieces import decoder
-            if not modele_actuel(profil):
-                raise Refus("Vérifiez les pièces du foyer dans Commandes Alexa.")
-            # Décoder le modèle réellement publié avant de vérifier les pièces
-            # encore autorisées. Une pièce supprimée ne devient pas implicite.
-            ordre = decoder(intention, profil["zones_alexa"])
-            if ordre["action"] == "AnnulerMinuterie":
-                return repondre(executer_voix(None, profil, ordre))
-            service = MusicAssistant(profil["adresse"], profil["jeton"])
-            service.verifier_serveur(profil["serveur"])
-            return repondre(executer_voix(service, profil, ordre))
+            return repondre(_accueil(profil), ouvert=True, relance=not enchainer)
+        if (profil.get("modele_alexa") or {}).get("version") in ("1.3", "1.4"):
+            return retour(_commande_dialogue(profil, intention, piece_echo))
         # Le nom d’intention compilé détermine la pièce. Aucun champ de la
         # demande entrante ne peut désigner directement une sortie ou un groupe.
         if "pieces" in profil or "modele_alexa" in profil:
             intention, zone = resoudre(intention, zones_actives(profil))
+            nom = intention["name"]
         elif nom not in NAMES:
             return repondre(_accueil(profil), ouvert=True)
         service = MusicAssistant(profil["adresse"], profil["jeton"])
         service.verifier_serveur(profil["serveur"])
+        priorite_utilisateur(profil, [zone if "pieces" in profil else NAMES[nom][1]], NAMES[nom][0])
         if "pieces" in profil:
             message = commande_pieces(service, profil, intention, [zone])
         elif profil.get("natif"):
@@ -97,11 +150,11 @@ def traiter(demande):
             message = commande_pc(service, profil["lecteur"], profil["qobuz"], intention)
         else:
             raise Refus("Associez un lecteur dans la page Pièces de Studio Maison.")
-        return repondre(message)
+        return retour(message)
     except (Refus, ErreurPC) as erreur:
-        return repondre(str(erreur))
+        return retour(str(erreur))
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
-        return repondre("Vérifiez la configuration sur le PC.")
+        return retour("Vérifiez la configuration sur le PC.", fermer=True)
 
 
 def identifier(service):
@@ -293,6 +346,7 @@ def session(profil, duree, rattacher, supervision=None):
             raise ErreurPC("Ouvrez Music Assistant dans le navigateur du PC associé.")
     if not profil.get("compte"):
         associer(profil)
+    lier_dialogue(profil)
     interprete = Path(sys.executable)
     if interprete.name.lower() == "pythonw.exe":
         interprete = interprete.with_name("python.exe")

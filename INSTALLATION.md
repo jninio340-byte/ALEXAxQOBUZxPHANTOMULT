@@ -1,8 +1,8 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
-**Pour installer Studio Maison 1.3 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
+**Pour installer Studio Maison 1.4 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant, ajoutez une seule source Qobuz disponible et autorisez le compte Amazon du foyer. Vous pouvez associer le serveur sans activer de lecteur Web.
 
-**Si vous venez d’une version précédente**, arrêtez le relais et effectuez la [synchronisation des commandes](BUREAU.md#commandes-alexa) avec la version 1.3, même pour des noms inchangés. Cette étape met à jour les formulations chez Amazon. L’installation de l’EXE seule conserve le modèle précédent.
+**Pour passer à la version 1.4**, arrêtez le relais et suivez la [mise à jour](BUREAU.md#mise-à-jour). Conservez le modèle 1.3 si vous l’aviez déjà synchronisé et que vous gardez les mêmes pièces sans raccourci personnalisé. Pour un modèle plus ancien, une nouvelle installation ou une modification de pièces vocales ou de raccourcis, [synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté. Relancez ensuite le relais depuis la 1.4.
 
 | Objectif | Parcours |
 | --- | --- |
@@ -10,14 +10,20 @@
 | Reprendre les noms existants | [Importez les pièces de Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant), vérifiez les noms proposés et attribuez les lecteurs avant d’enregistrer. L’import ne modifie aucune enceinte. |
 | Tester la reconnaissance sans son | Dans [**Commandes Alexa**](BUREAU.md#commandes-alexa), sélectionnez de 1 à 20 pièces et synchronisez la skill de développement avec le relais arrêté. Après compilation, utilisez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance) et consultez les écarts. |
 | Piloter Qobuz depuis la console Amazon | Relancez le [relais Windows](ALEXA-PC.md). Ouvrez la skill dans **Test → Alexa Simulator** puis essayez les phrases affichées dans **Voir les exemples**. Cette étape peut lancer la musique. Aucun déploiement AWS n’est nécessaire. |
-| Contrôler une pièce | Dans [**Lecteur Qobuz**](BUREAU.md#commandes-de-lecture), choisissez une pièce pour régler la sourdine, l’ordre ou la répétition, gérer les favoris et la file ou programmer un arrêt. Les minuteries de 1 à 180 minutes nécessitent le relais automatique 1.3 en marche. |
+| Enchaîner les demandes | Dans [**Conversation**](BUREAU.md#conversation), activez **Enchaîner les commandes** et enregistrez. Dites « Alexa, Studio Maison », puis vos commandes pendant la courte fenêtre d’écoute. |
+| Choisir une pièce par Echo | Relais connecté, utilisez [**Détecter un Echo**](BUREAU.md#associer-un-echo), ouvrez Studio Maison sur l’Echo voulu dans les 90 secondes, puis confirmez son nom et sa pièce. |
+| Créer une phrase personnelle | Dans [**Raccourcis**](BUREAU.md#raccourcis), choisissez une phrase, une action et une pièce. Enregistrez puis synchronisez cette pièce avec Alexa. Une routine vocale hors de la skill se crée séparément dans l’application Alexa. |
+| Suspendre la musique ou réduire le volume | Dans **Conversation**, choisissez **Pause** ou **Atténuer**, sélectionnez les pièces et réglez le retour automatique. L’interruption commence à l’ouverture de la skill. Pour détecter le mot « Alexa » sur une autre demande, [**Écoute locale**](BUREAU.md#écoute-locale) nécessite un micro et un moteur vocal Windows compatible sur le PC. |
+| Contrôler une pièce | Dans [**Lecteur Qobuz**](BUREAU.md#commandes-de-lecture), choisissez une pièce pour régler la sourdine, l’ordre ou la répétition, gérer les favoris et la file ou programmer un arrêt. Les minuteries de 1 à 180 minutes nécessitent le relais automatique en marche. |
 | Écouter dans plusieurs pièces | Dans [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces), sélectionnez les pièces. Choisissez les lectures indépendantes ou une file commune pour un groupe permanent de Music Assistant dont les membres correspondent exactement à votre sélection. À la voix, « partout » vise les pièces synchronisées avec Alexa. Chaque lecteur conserve son propre plafond. |
 | Finir l’installation | Vérifiez les [plafonds de volume par pièce](BUREAU.md#réglages-disponibles), choisissez le [tunnel rapide ou nommé](BUREAU.md#tunnel-alexa), puis effectuez les [vérifications finales](BUREAU.md#vérifications-finales). Le bilan est silencieux. Écoutez un morceau dans chaque pièce. |
 | Tester la logique sans matériel | Le [simulateur](#essai-sans-matériel) traite des commandes fictives, y compris les transferts. |
 | Développer depuis les sources | Le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur et permet un essai dans le navigateur. Vous pouvez ensuite [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). |
 | Transférer une file entre deux pièces | L’EXE et la skill synchronisée peuvent déplacer une file Qobuz en lecture vers un lecteur indépendant, allumé, au repos et sans file en attente. Contrôlez les deux volumes avant l’[essai de transfert](DEVIALET.md#transférer-la-file-avec-studio-maison). |
 
-Les commandes de la console Amazon ont été essayées sur les haut-parleurs du PC. Le microphone de l’Echo et les [Phantom Ultimate](DEVIALET.md) restent à vérifier sur place. Les exemples d’entités ci-dessous servent au pilote Lambda. Dans l’EXE, choisissez directement les lecteurs disponibles dans **Pièces**.
+Le démarrage Windows n’active jamais le micro du PC. L’écoute locale demande votre accord à chaque activation. Elle traite le mot sur le PC et s’arrête lorsque vous réduisez ou fermez la fenêtre. La skill ne reçoit aucun signal universel de réveil de l’Echo. Consultez les [conditions de reprise de la musique](ALEXA-PC.md#pendant-une-interaction).
+
+Les commandes de la console Amazon ont été essayées sur les haut-parleurs du PC. Le microphone de l’Echo, les routines du foyer et les [Phantom Ultimate](DEVIALET.md) restent à vérifier sur place. Les exemples d’entités ci-dessous servent au pilote Lambda. Dans l’EXE, choisissez directement les lecteurs disponibles dans **Pièces**.
 
 | Nom provisoire | Destination réseau attendue | Exemple d’entité Home Assistant |
 | --- | --- | --- |

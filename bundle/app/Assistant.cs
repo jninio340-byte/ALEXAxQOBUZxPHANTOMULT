@@ -100,7 +100,7 @@ namespace StudioMaison
                     introduction="Activez le démarrage Windows et lancez le relais. Le test silencieux démarrera dès la confirmation d’Amazon.";
                     p.Children.Add(Commandes(Lien("Pièces et plafonds",()=>Aller(5),"speaker"),Lien("Commandes Alexa",()=>Aller(7),"mic"),Lien(etat.Oui("fixe")?"Tunnel Alexa fixe":"Configurer une adresse fixe",()=>Aller(6),"cloud")));
                     p.Children.Add(Filet());p.Children.Add(Demarrage());p.Children.Add(Filet());p.Children.Add(PiloterRelais());
-                    p.Children.Add(Filet());p.Children.Add(T("Avant le premier démarrage, synchronisez vos pièces dans Commandes Alexa pour activer le modèle 1.3. Relancez le relais puis cliquez sur Tester les phrases. Le test écrit n’envoie aucun ordre de lecture.",14,Gris));
+                    p.Children.Add(Filet());p.Children.Add(T("Avant le premier démarrage, synchronisez vos pièces et raccourcis dans Commandes Alexa. Relancez le relais puis cliquez sur Tester les phrases. Le test écrit n’envoie aucun ordre de lecture.",14,Gris));
                     p.Children.Add(Trou(0,9));p.Children.Add(Commandes(Bouton("Ouvrir la console Alexa",ConsoleAlexa,false,"open")));
                     break;
             }

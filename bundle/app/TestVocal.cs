@@ -48,7 +48,7 @@ namespace StudioMaison
                 bool pret=etat.Oui("profil")&&etat.Oui("modele_actuel");
                 introduction.Text=pret?
                     "Amazon analyse les phrases écrites des pièces synchronisées, sans micro ni musique.":
-                    "Synchronisez les pièces avec la version 1.3 pour vérifier les phrases dans le profileur Amazon, sans lancer de musique.";
+                    "Synchronisez vos pièces et vos raccourcis pour vérifier les phrases chez Amazon sans lancer de musique.";
                 lancer.IsEnabled=pret&&!actif;
                 lancer.Visibility=actif?Visibility.Collapsed:Visibility.Visible;
                 arreter.Visibility=actif?Visibility.Visible:Visibility.Collapsed;

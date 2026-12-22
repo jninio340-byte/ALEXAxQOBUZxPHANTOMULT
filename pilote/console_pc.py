@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import secrets
 import subprocess
 import time
 
@@ -72,12 +73,26 @@ def _simuler_ouverture(skill):
 
 def verifier_routage(profil):
     """Une mise à jour du manifeste peut précéder celle du simulateur de plusieurs minutes."""
-    invocation, compte = _simuler_ouverture(profil["skill"])
+    # La sonde de démarrage ne doit pas suspendre la musique ni être associée
+    # comme Echo. Les sessions utilisateur ordinaires restent disponibles.
+    marque = dossier_pc() / ("sonde-" + secrets.token_hex(8) + ".active")
+    marque.touch(exist_ok=False)
+    try:
+        invocation, compte = _simuler_ouverture(profil["skill"])
+    finally:
+        marque.unlink(missing_ok=True)
     cible = invocation["invocationRequest"].get("endpoint")
     corps = (invocation.get("invocationResponse") or {}).get("body") or {}
     accueil = corps.get("response", {}).get("outputSpeech", {}).get("text", "")
     return (compte == profil["compte"] and cible == profil["temporaire"]["uri"]
             and accueil.startswith("Studio Maison est prêt."))
+
+
+def sonde_en_cours():
+    try:
+        return any(0 <= time.time() - f.stat().st_mtime < 180 for f in dossier_pc().glob("sonde-*.active"))
+    except OSError:
+        return True
 
 
 def associer(profil):

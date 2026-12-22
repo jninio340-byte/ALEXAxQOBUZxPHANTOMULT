@@ -38,8 +38,22 @@ function reduire(enveloppe, skill) {
       if (typeof valeur === "string") intent.slots[nom] = {value: valeur};
     }
   }
-  // Aucun jeton, identifiant d’appareil ou autre attribut du compte n’est transmis au processus.
-  return {id: req.requestId, date, demande: {compte: empreinte(utilisateur), skill, type: req.type, intent}};
+  // Lier la session et l’Echo au compte ET à la skill. Les identifiants
+  // originaux ne sont ni journalisés ni communiqués au processus Python.
+  const demande = {compte: empreinte(utilisateur), skill, type: req.type, intent};
+  if (session?.sessionId !== undefined) {
+    const identifiant = session.sessionId;
+    if (typeof identifiant !== "string" || !identifiant.trim() || identifiant.length > 2048) {
+      throw new Error("Session invalide");
+    }
+    demande.session = empreinte(JSON.stringify([skill, utilisateur, "session", identifiant]));
+    demande.debut = session.new === true;
+    const appareil = systeme.device?.deviceId;
+    if (typeof appareil === "string" && appareil.trim() && appareil.length <= 2048) {
+      demande.appareil = empreinte(JSON.stringify([skill, utilisateur, "echo", appareil]));
+    }
+  }
+  return {id: req.requestId, date, demande};
 }
 
 function executer(demande) {
