@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 
 from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
                           dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
-from console_pc import associer, changer_service, restaurer, sonde_en_cours
+from console_pc import associer, associer_apres_liaison, changer_service, restaurer, sonde_en_cours
 from controle_pc import commande_pc
 from dialogue_pc import contexte_dialogue, lier_dialogue, observer_echo
 from interruption_pc import ouvrir, prolonger, terminer, annuler as priorite_utilisateur
@@ -99,7 +99,8 @@ def traiter(demande):
 
     try:
         profil = charger_profil()
-        if not isinstance(demande, dict) or demande.get("skill") != profil["skill"]:
+        if (not isinstance(demande, dict) or demande.get("skill") != profil["skill"]
+                or profil.get("alexa_desactivee")):
             return repondre("Cette skill n’est pas autorisée.")
         compte = demande.get("compte")
         if not isinstance(compte, str) or not re.fullmatch("[a-f0-9]{64}", compte):
@@ -323,6 +324,8 @@ def _surveiller_tunnel(pont, relais, url, limite, supervision, marqueur=None):
 
 
 def session(profil, duree, rattacher, supervision=None):
+    if profil.get("alexa_desactivee"):
+        raise ErreurPC("Réactivez la skill dans Gestion Alexa.")
     programmes = runtime_alexa() / "pc"
     node = node_pc()
     tunnel = programmes / "cloudflared.exe"
@@ -385,6 +388,11 @@ def session(profil, duree, rattacher, supervision=None):
             enregistrer_profil(profil)
         # Le manifeste est relu, sans écriture si le point est déjà en place.
         changer_service(profil, cible)
+        if not profil.get("compte"):
+            if supervision:
+                supervision.etat("attente du routage Amazon")
+            associer_apres_liaison(profil)
+            lier_dialogue(profil)
         if supervision:
             limite = None
             supervision.connecte()

@@ -9,11 +9,13 @@ import time
 from acces_pc import assurer_acces
 from connexion_pc import ErreurPC, MusicAssistant, adresse_privee, dossier_pc, enregistrer_profil
 from console_pc import restaurer, verifier_routage
+from ecoute_ha import surveiller_ha
 from interruption_pc import surveiller_interruptions
 from lambda_function import Refus
 from memoire_pc import surveiller_minuteries
 from pieces_pc import resume_pieces
 from sendspin_pc import demarrer, verifier_sortie
+from smart_home import configuration_ecoute, executer_script
 
 
 def adresse_vm():
@@ -161,7 +163,9 @@ class Surveillance:
             self.etat("lecteur autonome à associer")
             raise ErreurPC("Associez le lecteur autonome avant le démarrage automatique.")
         try:
-            with surveiller_minuteries(self.profil, self.arret), surveiller_interruptions(self.profil, self.arret):
+            with (surveiller_minuteries(self.profil, self.arret),
+                  surveiller_interruptions(self.profil, self.arret),
+                  surveiller_ha(self.profil, self.arret, self.rattacher, configuration_ecoute, executer_script)):
                 self._boucle(session)
         except KeyboardInterrupt:
             self.arret.touch()
@@ -185,6 +189,12 @@ class Surveillance:
                 self.verifier_audio()
                 if self.arret.exists():
                     break
+                if self.profil.get("alexa_desactivee"):
+                    # Les lecteurs Windows et les scripts HA sont indépendants
+                    # de la skill. Ne jamais réouvrir son tunnel après un retrait.
+                    self.etat("lecture locale")
+                    self.attendre(20)
+                    continue
                 self.etat("connexion à Alexa")
                 session(self.profil, None, self.rattacher, self)
             except (ErreurPC, OSError, ValueError, subprocess.SubprocessError):

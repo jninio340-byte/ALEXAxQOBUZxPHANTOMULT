@@ -191,6 +191,9 @@ Input devices (--input):
             self.assertFalse(self.envoyer("modifier", skill=AUTRE)["ok"])
             self.sauver.assert_not_called()
             self.ask.return_value[0]["apis"]["custom"]["endpoint"]["uri"] = "arn:aws:lambda:test:function:ReflectorTemplateSkill"
+            self.ask.return_value[0]["publishingInformation"] = {"locales": {"fr-FR": {"name": "Studio Maison"}}}
+            self.assertFalse(self.envoyer("modifier", skill=AUTRE)["ok"])
+            self.ask.return_value[0]["apis"]["custom"]["endpoint"]["uri"] = "arn:aws:lambda:eu-west-1:000000000000:function:ReflectorTemplateSkill"
             self.assertTrue(self.envoyer("modifier", skill=AUTRE)["ok"])
             profil = self.sauver.call_args.args[0]
             self.assertFalse("compte" in profil or "origine" in profil)

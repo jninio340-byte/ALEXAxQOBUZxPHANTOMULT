@@ -4,18 +4,25 @@
 
 **[Télécharger StudioMaison.exe](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe)** · [Première installation dans un foyer](BUREAU.md) · [Empreinte SHA-256](https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/releases/latest/download/StudioMaison.exe.sha256)
 
-**Studio Maison 1.4** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
+**Studio Maison 1.5** réunit l’installation du foyer, les commandes Alexa et la lecture Qobuz sur Windows 10 ou 11 x64. Ajoutez vos propres pièces, puis choisissez où écouter votre musique.
 
-[Première installation](BUREAU.md#première-installation) · [Passer à la 1.4](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
+[Première installation](BUREAU.md#première-installation) · [Passer à la 1.5](BUREAU.md#mise-à-jour) · [Tester le foyer](BUREAU.md#vérifications-finales)
 
 **Dites « Alexa, Studio Maison »**, puis votre commande. Activez **Enchaîner les commandes** pour continuer tant qu’Alexa écoute. Dans [Conversation](BUREAU.md#conversation), vous pouvez choisir la pause ou une baisse progressive du volume à l’ouverture de la skill. Les réglages de reprise restent propres au foyer.
 
-**Vous utilisez déjà la version 1.3 ?** Son modèle reste compatible. Arrêtez le relais avant la mise à jour et relancez-le depuis la 1.4. Si vous ajoutez des pièces ou des raccourcis, synchronisez la sélection dans [Commandes Alexa](BUREAU.md#commandes-alexa) avec le relais arrêté, puis utilisez **Tester les phrases**.
+**Pour un nouveau foyer**, autorisez le compte Amazon développeur puis choisissez [Installer la skill](BUREAU.md#4-alexa). Studio Maison recherche un brouillon compatible avant d’en créer un. Si Amazon refuse la création, le parcours manuel reste disponible.
 
-![Réglages de conversation, d’atténuation et d’association d’un Echo de démonstration](docs/conversation.png)
+**Pour une installation existante**, arrêtez le relais avant la mise à jour et relancez-le depuis la 1.5. Les modèles 1.3 et 1.4 restent compatibles. Vérifiez la liaison dans **Gestion Alexa**. Si vous ajoutez des pièces ou des raccourcis, synchronisez la sélection avec le relais arrêté, puis utilisez **Tester les phrases**.
+
+**Pour une action fixe sans répéter « Studio Maison »**, choisissez [Alexa Smart Home](BUREAU.md#alexa-smart-home) ou l’[assistant des routines personnelles](BUREAU.md#routines-personnelles). La première méthode crée des scripts que vous exposez à Alexa. La seconde prépare des phrases à valider dans l’application Alexa. Les recherches libres de titres passent toujours par la skill.
+
+![Création et mise à jour des scripts d’un foyer de démonstration](docs/smart-home.png)
 
 | Dans l’application | Ce que vous pouvez faire |
 | --- | --- |
+| [Gestion Alexa](BUREAU.md#gestion-alexa) | Vérifier les autorisations, réparer la skill de développement ou la désactiver sans effacer le brouillon. |
+| [Alexa Smart Home](BUREAU.md#alexa-smart-home) | Relier Home Assistant, choisir les scripts à créer, vérifier les doublons et préparer leur exposition à Alexa. La liaison Nabu Casa peut nécessiter un abonnement. |
+| [Routines personnelles](BUREAU.md#routines-personnelles) | Préparer le déclencheur et l’action à recopier dans Alexa, puis suivre les routines que vous avez confirmées. |
 | [Conversation](BUREAU.md#conversation) | Enchaîner les demandes, sélectionner les pièces à interrompre et régler le retour automatique de 0 à 10 secondes après la fin de session. |
 | [Associer un Echo](BUREAU.md#associer-un-echo) | Définir la pièce d’un appareil pour les commandes sans lieu explicite. |
 | [Raccourcis](BUREAU.md#raccourcis) | Associer une phrase courte à une commande et copier la formule à utiliser dans une routine personnelle Alexa. |
@@ -29,7 +36,7 @@
 | [Lecteur Qobuz](BUREAU.md#diffusion-dans-plusieurs-pièces) | Écouter dans une ou plusieurs pièces. Choisissez des files indépendantes ou une file commune pour un groupe permanent compatible dans Music Assistant. |
 | [Tunnel Alexa](BUREAU.md#tunnel-alexa) | Conserver le tunnel temporaire ou utiliser une adresse fixe avec un domaine et un jeton Cloudflare. |
 
-**État des essais** — Sur une skill de développement à une pièce, le [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) a confirmé les 18 phrases ciblées et 4 raccourcis. Le simulateur a enchaîné plusieurs demandes dans la même session. Sur le lecteur PC, la pause et la reprise ont été constatées avec une file Qobuz active. Le moteur vocal Windows a été testé avec des voix synthétiques. Le micro en ambiance réelle, les routines du téléphone, les Echo physiques et les Phantom Ultimate restent à essayer.
+**État des essais** — Sur une installation existante, les six contrôles du diagnostic Amazon ont réussi. Un script de pause a été créé et exécuté dans Home Assistant. Le relais a reçu la commande et Music Assistant l’a acceptée, lecteur au repos. La création d’une skill sur un compte vierge, la réparation et le retrait ont été testés en simulation. La découverte des scripts sur Echo, les routines du téléphone et les essais sur Phantom Ultimate restent à vérifier sur place.
 
 [Voir le tableau de bord](docs/bureau.png) · [Guide technique](INSTALLATION.md) · [Lire l’étude de faisabilité](output/pdf/etude-echo-qobuz-phantom.pdf) · [Travailler depuis deux PC](CONTRIBUTING.md) · [Voir les changements](#journal-des-changements)
 
@@ -134,6 +141,7 @@ Le [connecteur Qobuz](https://music-assistant.io/music-providers/qobuz/) est non
 
 | Changement | Pourquoi et effet | Vérification |
 | --- | --- | --- |
+| Studio Maison 1.5 pour Windows | [Installer la skill](BUREAU.md#4-alexa) automatise la recherche et la création du brouillon français. Gestion Alexa vérifie les accès et propose la réparation ou la désactivation. [Alexa Smart Home](BUREAU.md#alexa-smart-home) synchronise les scripts sélectionnés et le relais écoute leurs événements. L’assistant de routines accompagne la validation sur téléphone. | Diagnostic Amazon et commande de pause via Home Assistant réels. Compensation du décalage d’horloge de la VM sans élargir la fenêtre d’acceptation. Création de skill et retraits simulés. Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et mise à jour depuis la 1.4 en dossier isolé. |
 | Studio Maison 1.4 pour Windows | Pour éviter de répéter le nom de la skill, la [conversation](BUREAU.md#conversation) permet plusieurs commandes rapprochées et des raccourcis personnalisés. Les Echo peuvent être associés à une pièce. La musique peut se suspendre ou baisser progressivement et reprendre si la même piste est encore vérifiée. Le micro local facultatif couvre les demandes hors skill pendant une durée choisie. | Compilation de développement et profilage chez Amazon, enchaînement dans le simulateur et pause puis reprise du lecteur PC vérifiés. Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et migration depuis la 1.3 en dossier isolé. Détection locale sur voix synthétiques, association et atténuation sur données fictives. |
 | Studio Maison 1.3 pour Windows | Le [modèle vocal](BUREAU.md#commandes-alexa) distingue notamment arrêt, reprise et sourdine, gère les noms en fin de phrase et retient la dernière pièce. Les options de lecture, les minuteries, le transfert et la diffusion collective utilisent les lecteurs et plafonds du foyer. Le test de reconnaissance permet de contrôler le modèle avant l’écoute. | Compilation de développement Amazon, profilage écrit des 18 cas ciblés et des 83 exemples historiques du salon, vérification de la sourdine et du retour au niveau initial via le simulateur. Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et migration isolée depuis la 1.2. Les modes à plusieurs pièces et les échéances de minuterie sont simulés. |
 | Studio Maison 1.2 pour Windows | Pour adapter l’installation à chaque logement, [Pièces](BUREAU.md#enceintes-du-foyer) détecte les lecteurs et accepte les noms importés de Home Assistant, avec un plafond par pièce. Le modèle Alexa reprend les pièces choisies. Le lecteur diffuse sur plusieurs files ou une [file commune](BUREAU.md#diffusion-dans-plusieurs-pièces) après contrôle des membres. | Tests Python, Node, PowerShell et WPF, comparaison des sources du bundle et mise à jour isolée depuis la 1.1. Contrôle du catalogue, du lecteur et du brouillon existant sans modifier le foyer. Import Home Assistant, compilation Alexa personnalisée, reprise sur échec et diffusion multiple simulés. |

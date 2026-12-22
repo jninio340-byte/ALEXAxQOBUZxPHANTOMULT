@@ -34,6 +34,23 @@ namespace StudioMaison
             Appels.Add(action);
             var args=data==null?new Etat():Etat.Parser(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(data));
             if(action=="option")Options.Add(args.Lire("operation"));
+            if(action=="diagnostic_alexa")return Task.FromResult(new Etat{
+                {"ok",true},{"active",true},{"autorise",true},{"geree",true},{"skill","amzn1.ask.skill.exemple"},
+                {"message","Skill de développement prête."},{"controles",new[]{
+                    new Etat{{"nom","Profil Amazon"},{"ok",true},{"message","Profil ASK de Studio Maison présent."}},
+                    new Etat{{"nom","Compte développeur"},{"ok",true},{"message","Accès à une organisation Amazon confirmé."}},
+                    new Etat{{"nom","Brouillon Studio Maison"},{"ok",true},{"message","Brouillon français existant, aucun doublon créé."}},
+                    new Etat{{"nom","Destination de développement"},{"ok",true},{"message","Destination du kit vérifiée."}},
+                    new Etat{{"nom","Modèle français"},{"ok",true},{"message","Modèle reconnu et compilé."}},
+                    new Etat{{"nom","Tests de développement"},{"ok",true},{"message","Tests activés."}}}}});
+            var smart=new Etat{{"associe",Profil},{"port",80},{"ecoute",Relais},
+                {"etat",Relais?"Écoute des scripts Home Assistant active.":"En attente du relais."},{"nb_scripts",2}};
+            if(action=="smart_apercu")return Task.FromResult(new Etat{{"ok",true},{"version","demo"},
+                {"smart_home",smart},{"scripts",new[]{
+                    new Etat{{"cle","1"},{"nom","Pause musique"},{"zone","Salon"},{"action","Pause"},{"etat","ok"},{"detail","Déjà synchronisé."},{"gere",true}},
+                    new Etat{{"cle","2"},{"nom","Ambiance jazz"},{"zone","Salon"},{"action","Playlist"},{"etat","creer"},{"detail","Prêt à créer."},{"gere",false}},
+                    new Etat{{"cle","3"},{"nom","Musique suivante"},{"zone","Cuisine"},{"action","Suivant"},{"etat","ok"},{"detail","Déjà synchronisé."},{"gere",true}},
+                    new Etat{{"cle","4"},{"nom","Couper le son"},{"zone","Bureau"},{"action","Muet"},{"etat","creer"},{"detail","Prêt à créer."},{"gere",false}}}}});
             if(action=="preparer_voix")return Task.FromResult(new Etat{{"ok",true},{"total",4},{"version","fictive"},{"local",66}});
             if(action=="tester_voix"){
                 int index=(int)args.Nombre("index",-1);
@@ -50,6 +67,7 @@ namespace StudioMaison
             string piece=args.Lire("piece");
             if(piece!="Cuisine"&&piece!="Bureau")piece="Salon";
             var e = new Etat{{"ok",true},{"demarrage",Profil},{"profil",Profil},{"natif",Profil},{"serveur",Profil},
+                {"smart_home",smart},{"alexa_desactivee",false},
                 {"relais",Relais},{"connecte",Relais},{"etat",Relais?"connecté":"arrêté"},{"lecteur",Profil},{"qobuz",Profil},
                 {"automatique",Profil},{"routage",Relais},{"pret",Relais},{"piece",piece},{"plafond",piece=="Salon"?5:piece=="Bureau"?4:7},
                 {"zones_alexa",new[]{"Salon","Cuisine"}},{"max_alexa",20},{"a_associer",Profil?1:0},
@@ -160,8 +178,16 @@ namespace StudioMaison
                 if(Elements<Button>(this).Any(b=>AutomationProperties.GetName(b)=="Synchroniser la sélection"&&b.IsEnabled))throw new Exception("Sélection vide acceptée");
                 Cliquer("Tout cocher");
                 Aller(9);capture("raccourcis");Cliquer("Nouveau raccourci");capture("nouveau-raccourci");Cliquer("Annuler");
+                Cliquer("Préparer une routine");capture("routine");
+                Cliquer("Préparer l’action");capture("routine-action");
+                Cliquer("Vérifier la routine");capture("routine-verification");Cliquer("Mes raccourcis");
+                Aller(11);Cliquer("Vérifier Alexa");capture("gestion-alexa");
+                if(!services.Appels.Contains("diagnostic_alexa"))throw new Exception("Diagnostic Amazon absent");
                 Aller(6);capture("tunnel");defilement.ScrollToEnd();capture("tunnel-formulaire");
                 services.Relais=true;ChangerEtat(services.Appel("etat").Result);
+                Aller(12);capture("smart-home");
+                if(!services.Appels.Contains("smart_apercu"))throw new Exception("Aperçu des scripts absent");
+                Cliquer("Liaison Alexa");capture("liaison-alexa");Cliquer("Accès");capture("acces-smart-home");
                 Aller(8);capture("conversation");
                 if(modificationsConversation)throw new Exception("Le chargement modifie la conversation.");
                 Aller(10);capture("ecoute-locale");
@@ -169,6 +195,7 @@ namespace StudioMaison
                     AutomationProperties.GetName(b)=="Activer le micro"&&b.IsEnabled))
                     throw new Exception("Activation du microphone sans accord.");
                 Width=930;Height=670;Aller(0);capture("compact");
+                Aller(11);capture("gestion-compact");Aller(12);capture("smart-compact");
                 Aller(8);capture("conversation-compact");Aller(9);capture("raccourcis-compact");Aller(10);capture("ecoute-compact");
                 Aller(5);capture("pieces-compact");Aller(6);capture("tunnel-compact");
             }
@@ -197,7 +224,7 @@ namespace StudioMaison
                 foreach(bool p in new[]{true,false}){
                     var moteur=new ServicesFictifs(p);var b=new Bureau(moteur);b.Essai(args[0],moteur);
                 }
-                Console.WriteLine("OK. Foyer vierge et actif, conversation, Echo et raccourcis fictifs, micro inactif, lecteur, options et tests Alexa simulés, captures WPF.");
+                Console.WriteLine("OK. Foyers vierge et actif, diagnostic Alexa, Smart Home, routines, conversation et commandes audio simulés. Micro inactif et captures WPF.");
                 return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

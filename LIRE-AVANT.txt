@@ -1,4 +1,4 @@
-﻿STUDIO MAISON 1.4   /   Windows 10 ou 11 x64
+﻿STUDIO MAISON 1.5   /   Windows 10 ou 11 x64
 
 Installation avec StudioMaison.exe
 
@@ -8,7 +8,12 @@ Guide illustré et vérifications de fin d’installation
 https://github.com/sachaaaaaaaaaaaaaaaaaaaaaaaaaaa/ALEXAxQOBUZxPHANTOMULT/blob/main/BUREAU.md
 
 Terminez la configuration de Home Assistant et de Music Assistant, ajoutez
-une seule source Qobuz disponible et validez l’accès Amazon du foyer.
+une seule source Qobuz disponible. Dans Installation → Alexa, cliquez sur
+« Connexion Amazon », validez avec le compte développeur du foyer puis
+choisissez « Installer la skill ». L’EXE recherche le brouillon avant de le
+créer et compile les commandes en français. Aucune publication sur le Store.
+Si la création reste incertaine, vérifiez le compte dans Gestion Alexa avant
+de recommencer. Utilisez « Configuration manuelle » si nécessaire.
 Dans Audio, associez le serveur. Le lecteur Web est facultatif.
 
 - Pour écouter sur le PC, associez sa sortie Windows au lecteur autonome.
@@ -24,11 +29,12 @@ Dans Audio, associez le serveur. Le lecteur Web est facultatif.
   Ouvrez Commandes Alexa et cochez de 1 à 20 pièces. Cliquez sur
   « Synchroniser la sélection » puis confirmez l’envoi à Amazon des
   noms et des phrases correspondantes. Attendez la compilation.
-  Un modèle 1.3 déjà synchronisé reste utilisable si vous conservez les
-  mêmes pièces sans raccourci. Synchronisez à nouveau après toute
+  Un modèle 1.3 ou 1.4 reste utilisable si les pièces vocales et leurs
+  raccourcis sont inchangés. Synchronisez à nouveau après toute
   modification des pièces vocales ou des raccourcis.
-  Utilisez « Tester les phrases » pour vérifier les demandes écrites
-  sans diffuser de musique. Examinez les écarts avant les essais réels.
+  Si Amazon attend le point d’entrée pour activer les tests, démarrez
+  d’abord le relais. Utilisez « Tester les phrases » pour vérifier les
+  demandes écrites sans diffuser de musique. Vérifiez les écarts.
 - Dans Tunnel Alexa, gardez le tunnel rapide ou configurez un tunnel nommé
   avec le domaine et le jeton du foyer. Gardez ce jeton privé.
 - Activez le démarrage automatique à l’ouverture de session et démarrez
@@ -64,9 +70,10 @@ Options de conversation
   La réduction se règle de 20 à 100 %. Si la reprise automatique est
   activée, le délai de 0 à 10 secondes commence à la fin du dialogue.
   Une pause volontaire ou un arrêt doivent rester prioritaires.
-- Pour une phrase courte hors de la skill, utilisez « Copier » sur un
-  raccourci synchronisé. Dans l’application Alexa, créez manuellement
-  une routine vocale avec cette action personnalisée si elle est proposée.
+- Pour une phrase fixe hors de la skill, ouvrez Raccourcis → Préparer
+  une routine. Créez ou modifiez la routine dans l’application Alexa
+  si elle propose une action personnalisée. Après essai, confirmez-la
+  sur le PC. « Retirer le suivi » ne supprime rien chez Amazon.
 - L’Echo ne signale pas tous ses réveils à la skill. Pour détecter le mot
   « Alexa » sur le micro du PC, utilisez Écoute locale avec votre accord
   pour cette session. Choisissez une pièce et une durée de 3 à 20 s.
@@ -80,6 +87,24 @@ de 1 à 180 minutes requiert le relais automatique en marche.
 Pour transférer la file Qobuz en lecture, vérifiez que les deux lecteurs
 sont allumés, indépendants et sous leurs plafonds. Le lecteur de destination
 doit être au repos et sa file doit être vide. Vérifiez le son sur place.
+
+Alexa Smart Home et entretien facultatifs
+
+- Pour utiliser des scripts de Home Assistant, ouvrez Alexa Smart Home.
+  Dans Accès, vérifiez le serveur et son port. Un jeton administrateur
+  dédié est nécessaire. Windows le protège dans le profil du foyer.
+  Le réseau local doit être de confiance. Les échanges HTTP et WebSocket
+  locaux ne sont pas chiffrés.
+- Dans Scripts, relisez l’aperçu et sélectionnez les commandes autorisées
+  avant de synchroniser. Suivez « Liaison Alexa » pour associer les comptes,
+  choisir les scripts à exposer et lancer la découverte sur le téléphone.
+  Home Assistant Link peut nécessiter un abonnement. Vérifiez l’écoute
+  des scripts sur le PC et testez chaque pièce à faible volume.
+- Pour retirer les scripts gérés, utilisez Entretien avant d’oublier l’accès
+  du PC et de révoquer le jeton dans le profil Home Assistant.
+- Dans Gestion Alexa, « Vérifier Alexa » contrôle la skill Studio Maison.
+  Arrêtez le relais avant de réparer ou de désactiver la skill. Le brouillon
+  est conservé. Les routines et les scripts se retirent séparément.
 
 Gardez le PC allumé et connecté. Utilisez une seule installation active par
 skill Alexa. Ne copiez ni les accès du foyer ni sa machine virtuelle.

@@ -24,7 +24,7 @@ namespace StudioMaison
             return new EditeurRaccourcis(this).Page;
         }
 
-        private sealed class EditeurRaccourcis
+        private sealed partial class EditeurRaccourcis
         {
             public readonly StackPanel Page;
             private readonly Bureau app;
@@ -48,7 +48,7 @@ namespace StudioMaison
                 relais=P(Boite(P(app.PiloterRelais(),Trou(0,8),blocage)),Trou(0,16));
                 Page=P(relais,contenu);
                 app.actualiserVue+=()=>{
-                    relais.Visibility=Bloque?Visibility.Visible:Visibility.Collapsed;
+                    relais.Visibility=Bloque&&!guideRoutine?Visibility.Visible:Visibility.Collapsed;
                     blocage.Text=app.etat.Oui("restauration")?"Restaurez la destination Alexa avant d’enregistrer.":
                         app.etat.Oui("relais")?"Arrêtez le relais pour enregistrer ou supprimer un raccourci.":
                         "Vérifiez l’association du foyer.";
@@ -59,7 +59,11 @@ namespace StudioMaison
 
             private void AfficherListe(){
                 app.modificationsRaccourcis=false;
+                guideRoutine=false;
+                relais.Visibility=Bloque?Visibility.Visible:Visibility.Collapsed;
                 contenu.Children.Clear();
+                contenu.Children.Add(AccesRoutines());
+                contenu.Children.Add(Trou(0,16));
                 var ajouter=Bouton("Nouveau raccourci",()=>Modifier(null),true,"plus");
                 ajouter.VerticalAlignment=VerticalAlignment.Center;
                 ajouter.IsEnabled=actions.Count>0&&raccourcis.Count<50;
@@ -68,15 +72,11 @@ namespace StudioMaison
                 var supprimer=new List<Button>();
                 foreach(var ligne in raccourcis){
                     string phrase=ligne.Lire("phrase"),routine=ligne.Lire("routine");
-                    var action=actions.FirstOrDefault(a=>a.Lire("action")==ligne.Lire("action"));
-                    string valeur=ligne.Lire("valeur");
-                    if(action?.Lire("champ")=="niveau")valeur+=" %";
-                    if(action?.Lire("champ")=="minutes")valeur+=" min";
-                    string description=String.Join("  ·  ",new[]{ligne.Lire("zone"),action?.Lire("libelle")??ligne.Lire("action"),valeur}.Where(v=>v.Length>0));
+                    string description=Description(ligne);
                     var nom=Ligne("« "+phrase+" »",16,Encre,600);nom.ToolTip=phrase;
                     var detail=Ligne(description,14,Gris);detail.ToolTip=description;
                     var copier=Bouton("Copier",()=>Copier(routine));
-                    copier.IsEnabled=routine.Length>0;copier.ToolTip=routine;
+                    copier.IsEnabled=Actif(ligne);copier.ToolTip=copier.IsEnabled?routine:"Synchronisez d’abord ce raccourci.";
                     var modifier=Bouton("Modifier",()=>Modifier(ligne));
                     var retirer=Picto("Supprimer", "minus",()=>Supprimer(ligne),38);
                     retirer.Content=I("minus",18,"#9B461B");retirer.Background=B("#FFF6F0");
@@ -85,7 +85,8 @@ namespace StudioMaison
                         AutomationProperties.SetHelpText(b,phrase);
                     liste.Children.Add(Filet());
                     liste.Children.Add(Duo(P(nom,Trou(0,3),detail,Trou(0,3),
-                        T(ligne.Oui("actif")?"Synchronisé":"À synchroniser",13,ligne.Oui("actif")?Vert:"#874416",600)),
+                        T(Suivi(ligne)?"Routine confirmée sur ce PC  ·  « "+ligne.Lire("declencheur")+" »":ligne.Oui("actif")?"Synchronisé":"À synchroniser",
+                            13,ligne.Oui("actif")?Vert:"#874416",600)),
                         H(copier,Trou(7),modifier,Trou(7),retirer)));
                 }
                 if(raccourcis.Count==0){
@@ -97,15 +98,16 @@ namespace StudioMaison
                 liste.Children.Add(Duo(T("Après chaque changement, synchronisez les pièces concernées, puis redémarrez le relais.",14,Gris),
                     Lien("Synchroniser Alexa",()=>app.Aller(7),"refresh")));
                 contenu.Children.Add(Boite(liste));
-                contenu.Children.Add(Trou(0,16));
-                contenu.Children.Add(Boite(P(T("Sans dire « Studio Maison »",18,Encre,650),Trou(0,7),
-                    T("Créez une routine vocale dans l’application Alexa pour chaque phrase que vous voulez utiliser directement.",14,Gris),
-                    Trou(0,13),T("1. Cliquez sur Copier à côté d’un raccourci synchronisé.",14,Encre,500),
-                    Trou(0,8),T("2. Dans Alexa, ouvrez Plus → Routines → +. Ajoutez un déclencheur vocal, par exemple « ambiance jazz ».",14,Encre,500),
-                    Trou(0,8),T("3. Ajoutez une action personnalisée. Collez ou recopiez la commande complète sans le mot « Alexa », testez-la puis enregistrez.",14,Encre,500),
-                    Trou(0,13),Aide("Studio Maison ne crée pas de routine sur votre compte. La disponibilité des actions personnalisées dépend de l’application et de votre région."))));
                 actualiser=()=>{foreach(var b in supprimer)b.IsEnabled=!Bloque;};
                 actualiser();
+            }
+
+            private string Description(Etat ligne){
+                var action=actions.FirstOrDefault(a=>a.Lire("action")==ligne.Lire("action"));
+                string valeur=ligne.Lire("valeur");
+                if(action?.Lire("champ")=="niveau")valeur+=" %";
+                if(action?.Lire("champ")=="minutes")valeur+=" min";
+                return String.Join("  ·  ",new[]{ligne.Lire("zone"),action?.Lire("libelle")??ligne.Lire("action"),valeur}.Where(v=>v.Length>0));
             }
 
             private void Copier(string commande){

@@ -40,14 +40,17 @@ def retrouver():
     pages = set()
     for _ in range(10):
         page = ask(None, "list-skills-for-vendor", *options)
-        if not isinstance(page.get("skills"), list):
+        if (not isinstance(page.get("skills"), list)
+                or type(page.get("isTruncated", False)) is not bool):
             raise ErreurPC("Liste incomplète.")
         for ligne in page["skills"]:
             noms = ligne.get("nameByLocale") or {}
-            if not any(n.strip().casefold() == "studio maison" for n in noms.values()):
+            if not isinstance(noms, dict) or not noms or not all(isinstance(n, str) and n.strip() for n in noms.values()):
+                raise ErreurPC("Liste incomplète.")
+            if not any(" ".join(n.split()).casefold() == "studio maison" for n in noms.values()):
                 continue
             identifiant = ligne.get("skillId")
-            if (ligne.get("stage") != "development" or noms.get("fr-FR") != "Studio Maison"
+            if (ligne.get("stage") != "development" or noms != {"fr-FR": "Studio Maison"}
                     or ligne.get("apis") != ["custom"] or not SKILL.fullmatch(identifiant or "")):
                 return None
             resultat.add(identifiant)
@@ -120,13 +123,22 @@ def _modele_distant(skill):
     return _normaliser(distant["body"]["interactionModel"]), distant["headers"].get("etag")
 
 
-def _service_initial(skill):
-    doc, _ = manifeste(skill)
+def service_compatible(skill, doc):
     api = doc["apis"]
-    if set(api) != {"custom"} or set(doc["publishingInformation"]["locales"]) != {"fr-FR"}:
+    if (set(api) != {"custom"} or set(doc["publishingInformation"]["locales"]) != {"fr-FR"}
+            or not isinstance(api["custom"], dict) or api["custom"].get("regions")):
         return False
+    if "endpoint" not in api["custom"]:
+        # Une absence d’URL ne prouve pas, à elle seule, que ce brouillon est géré.
+        from preuve_alexa import creation_locale
+        return creation_locale(skill)
     uri = api["custom"]["endpoint"]["uri"]
     return bool(re.fullmatch(r"arn:aws:lambda:[a-z0-9-]+:[0-9]{12}:function:ReflectorTemplateSkill", uri))
+
+
+def _service_initial(skill):
+    doc, _ = manifeste(skill)
+    return service_compatible(skill, doc)
 
 
 def _essai_modele(skill, essai):
@@ -138,7 +150,7 @@ def _essai_modele(skill, essai):
     return choix.get("name") == attendu
 
 
-def configurer(skill):
+def configurer(skill, reparer=False):
     if not _service_initial(skill):
         return reponse("Destination personnalisée, tunnel actif ou plusieurs langues. "
                        "Vérifiez la skill dans la console avant de poursuivre.", ok=False, skill=skill)
@@ -146,8 +158,10 @@ def configurer(skill):
     distant, etag = _modele_distant(skill)
     if not local or local[0] != "studio maison":
         raise ValueError("Modèle du kit invalide.")
-    if distant != local:
-        if not _vierge(distant) or not etag:
+    relancer = reparer and distant == local and _statut_compilation(skill) == "FAILED"
+    if distant != local or relancer:
+        if ((not relancer and not _vierge(distant)) or not isinstance(etag, str)
+                or etag.strip() in ("", "*")):
             return reponse("Ce modèle ne correspond pas au brouillon vierge d’Amazon. "
                            "Aucun remplacement. Vérifiez le JSON dans la console.", ok=False, skill=skill)
         # Le CLI attend l’enveloppe complète. If-Match protège une modification concurrente.
@@ -173,7 +187,16 @@ def _confirmer_compilation(skill, local, essai, statut=None):
         if (statut == "SUCCEEDED" or (not statut and _essai_modele(skill, essai))) and _modele_distant(skill)[0] == local:
             if not _service_initial(skill):
                 return reponse("La destination a changé. Activation annulée.", ok=False, skill=skill)
-            ask(skill, "set-skill-enablement", "--full-response")
+            try:
+                ask(skill, "set-skill-enablement", "--full-response")
+            except ErreurPC as exc:
+                if getattr(exc, "status_code", None) != 400 or not getattr(exc, "endpoint_manquant", False):
+                    raise
+                doc, _ = manifeste(skill)
+                if "endpoint" in doc["apis"]["custom"] or not service_compatible(skill, doc):
+                    raise
+                return dict(reponse("Modèle compilé. Démarrez le relais pour finaliser l’activation.",
+                                    skill=skill), differee=True)
             etat_test = ask(skill, "get-skill-enablement-status", "--full-response")
             if etat_test.get("statusCode") in (200, 204):
                 return reponse("Modèle français compilé et tests de développement activés.", skill=skill)
@@ -249,7 +272,7 @@ def synchroniser(profil, zones):
         if not profil_present():
             return echec("Connectez le compte développeur dans Installation → Alexa.")
         if not _service_initial(skill):
-            return echec("La skill n’est pas le brouillon français de démonstration. Vérifiez sa destination.")
+            return echec("Le brouillon français de Studio Maison n’est pas reconnu. Vérifiez sa destination.")
         distant, etag = _modele_distant(skill)
         statut = _statut_compilation(skill) if distant == local else None
         if distant != local or statut == "FAILED":
@@ -270,6 +293,8 @@ def synchroniser(profil, zones):
         enregistrer_profil(nouveau)
         profil.pop("tentative_alexa", None)
         profil.update(nouveau)
+        if confirmation.get("differee"):
+            return dict(ok=True, message=confirmation["message"], differee=True, zones_alexa=zones.copy())
         return dict(ok=True, message="Commandes Alexa synchronisées. Redémarrez le relais du foyer.",
                     zones_alexa=zones.copy())
     except Refus as erreur:

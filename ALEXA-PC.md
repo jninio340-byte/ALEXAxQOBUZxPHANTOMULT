@@ -1,29 +1,39 @@
 # Commander Qobuz depuis la console Alexa
 
-**Avec [Studio Maison 1.4 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
+**Avec [Studio Maison 1.5 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
 
-**Après la mise à jour**, démarrez le relais depuis la version 1.4. Un modèle 1.3 déjà synchronisé reste utilisable si vous conservez les mêmes pièces sans raccourci personnalisé. Pour un nouveau foyer, une version antérieure à la 1.3 ou une modification des noms ou des raccourcis, [synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté, puis relancez-le. Avec l’ancien modèle de la 1.2, « coupe le son au salon » pouvait être compris comme une hausse du volume et « stop au salon » comme une reprise.
+**Après la mise à jour**, démarrez le relais depuis la version 1.5. Un modèle 1.3 ou 1.4 déjà synchronisé reste utilisable si les pièces vocales et leurs raccourcis sont inchangés. Pour un nouveau foyer, une version antérieure à la 1.3 ou une modification des noms ou des raccourcis, [synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté, puis relancez-le. Avec l’ancien modèle de la 1.2, « coupe le son au salon » pouvait être compris comme une hausse du volume et « stop au salon » comme une reprise.
 
 | Choix dans l’EXE | Fonctionnement du relais |
 | --- | --- |
+| [**Gestion Alexa**](BUREAU.md#gestion-alexa) | Vérifiez les autorisations du compte développeur et l’état du brouillon français. Arrêtez le relais avant de réparer ou de désactiver la skill. |
+| [**Alexa Smart Home**](BUREAU.md#alexa-smart-home) | Choisissez les commandes fixes à créer dans Home Assistant et suivez le guide de liaison à Alexa. |
 | **Audio** | Associez la sortie du PC pour écouter avec le lecteur Sendspin autonome. Sur une installation existante sans affectation, « salon » continue de désigner le PC. |
 | [**Pièces**](BUREAU.md#enceintes-du-foyer) | Laissez la page ouverte pour actualiser les lecteurs toutes les 15 secondes. Ajoutez, renommez ou retirez vos pièces. Vous pouvez [reprendre leurs noms depuis Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Associez un lecteur individuel identifiable et réglable par pièce. Le PC peut servir dans une seule pièce, ou dans aucune. |
 | [**Commandes Alexa**](BUREAU.md#commandes-alexa) | Synchronisez les pièces vocales avec la skill de développement. Vérifiez la reconnaissance avec **Tester les phrases**. |
 | [**Conversation**](BUREAU.md#conversation) | Enchaînez plusieurs demandes pendant la courte fenêtre d’écoute, [associez chaque Echo à sa pièce](BUREAU.md#associer-un-echo) et choisissez comment la musique réagit pendant le dialogue. |
-| [**Raccourcis**](BUREAU.md#raccourcis) | Associez une phrase à une action et à une pièce. Pour l’utiliser hors de la skill, configurez une routine dans l’application Alexa si cette option est disponible. |
+| [**Raccourcis**](BUREAU.md#raccourcis) | Associez une phrase à une action et à une pièce. **Préparer une routine** accompagne la [création sur téléphone](BUREAU.md#routines-personnelles). |
 | [**Écoute locale**](BUREAU.md#écoute-locale) | Avec votre accord pour cette session, le micro du PC peut détecter le mot « Alexa » et déclencher l’interruption dans une pièce choisie. |
 | [**Lecteur Qobuz**](BUREAU.md#diffusion-dans-plusieurs-pièces) | Choisissez une ou plusieurs pièces dans l’EXE. Les [options de lecture](BUREAU.md#commandes-de-lecture) et les réglages de volume concernent une pièce à la fois. La sélection du lecteur est indépendante des destinations vocales. |
 | [**Tunnel Alexa**](BUREAU.md#tunnel-alexa) | Conservez le tunnel rapide à adresse variable ou configurez un tunnel nommé avec le domaine et le jeton du foyer. Seul le relais reçoit les requêtes d’Alexa. |
 | [**Diagnostic**](BUREAU.md#vérifications-finales) | Relancez le bilan silencieux de fin d’installation. Il vérifie le serveur, la recherche Qobuz, les lecteurs et volumes, le dernier contrôle de routage Alexa de cette connexion et le démarrage Windows. Confirmez ensuite le son en lançant un titre dans chaque pièce à tour de rôle. |
 
-Les scripts et les fichiers `.cmd` de ce guide concernent la copie de développement. Ils ne sont pas nécessaires pour utiliser l’EXE. **Un seul PC doit gérer la destination d’une même skill.**
+Les commandes PowerShell et les fichiers `.cmd` de ce guide concernent la copie de développement. **Un seul PC doit gérer la destination d’une même skill.**
+
+## Préparer le compte Alexa
+
+1. Dans **Installation → Alexa**, sélectionnez **Connexion Amazon** et autorisez le compte développeur du foyer. Répondez non à la proposition de lier AWS.
+2. Relais arrêté, cliquez sur **Installer la skill** et confirmez. L’application recherche un brouillon compatible ou demande sa création, compile le modèle français et active les tests de développement. Si l’activation est différée, terminez l’association du serveur et des lecteurs, puis démarrez le relais. Il fournit alors l’adresse HTTPS du foyer et vérifie le compte par le simulateur Amazon.
+3. En cas d’ambiguïté ou de création non confirmée, consultez **Gestion Alexa → Vérifier Alexa** et la console Amazon avant de recommencer. Ne créez pas de second brouillon. Utilisez le [parcours manuel](ALEXA.md#installer-ou-réparer-la-skill) si nécessaire.
+
+La publication de l’EXE sur GitHub n’installe aucune skill publique. Le brouillon appartient au compte développeur du foyer.
 
 ## Mettre à jour les noms des pièces pour Alexa
 
 1. Dans **Réglages**, arrêtez le relais. Dans **Pièces**, vérifiez les noms, les lecteurs et les plafonds, puis cliquez sur **Enregistrer les pièces**.
 2. Ouvrez **Commandes Alexa**. Cochez les pièces que vous voulez commander à la voix, cliquez sur **Synchroniser la sélection** et confirmez l’envoi à la skill **Studio Maison** du foyer. Le modèle français envoyé à Amazon contient les noms sélectionnés et les phrases des raccourcis associés. Choisissez des noms et des phrases courts et distincts, sans information personnelle.
 3. Attendez la confirmation de la compilation. Après un ajout, un changement de nom ou un retrait, recommencez la synchronisation pour mettre à jour les phrases reconnues. En cas de modèle personnalisé ou de destination inconnue, vérifiez la skill dans la console avant toute autre intervention.
-4. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Le profileur d’Amazon analyse un échantillon de demandes écrites en français. Aucune commande ne part vers un lecteur. Vérifiez l’action, la pièce et le paramètre de chaque écart. Relancez le relais avant les essais dans **Alexa Simulator**.
+4. Si l’activation est différée, démarrez le relais et attendez la confirmation d’Amazon. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Le profileur d’Amazon analyse un échantillon de demandes écrites en français. Aucune commande ne part vers un lecteur. Vérifiez l’action, la pièce et le paramètre de chaque écart. Le relais doit être actif pour les essais dans **Alexa Simulator**.
 
 Choisissez de **1 à 20 pièces** pour le [modèle vocal](ALEXA.md#commandes-alexa-de-studio-maison). La liste locale peut dépasser 20 pièces. Les pièces laissées de côté restent utilisables depuis **Lecteur Qobuz**.
 
@@ -56,7 +66,12 @@ Si **Enchaîner les commandes** est désactivé, la conversation se termine apr�
 
 **Pour créer un raccourci**, arrêtez le relais et utilisez **Raccourcis → Nouveau raccourci**. Associez par exemple « ambiance jazz » à la playlist Jazz du salon. Enregistrez, synchronisez la pièce dans **Commandes Alexa** puis relancez le relais. Après ouverture de la skill, dites « ambiance jazz ». Le raccourci vise toujours la pièce enregistrée dans sa fiche, même depuis un Echo associé à une autre pièce. Vous pouvez créer jusqu’à 50 raccourcis dans ce foyer. Employez des phrases courtes et distinctes, sans mot de réveil ni nom de skill, avec les nombres en lettres.
 
-**Pour déclencher cette même action par « Alexa, ambiance jazz »**, utilisez **Copier** sur le raccourci synchronisé. Dans l’application Alexa, créez manuellement une routine sous **Plus → Routines → +**. Choisissez la phrase comme déclencheur vocal et collez la commande copiée dans une action personnalisée, sans le mot « Alexa ». Testez puis enregistrez. Cette possibilité dépend du compte, de la région et de l’application Alexa. Les routines déjà créées doivent être mises à jour séparément si vous changez ou retirez le raccourci.
+**Pour déclencher une phrase fixe sans dire « Studio Maison »**, choisissez l’un des deux parcours suivants. Testez d’abord une seule action à faible volume et évitez d’utiliser la même expression pour une routine et un script.
+
+- **Routine personnelle.** Dans **Raccourcis → Préparer une routine**, choisissez un raccourci synchronisé. Sur le téléphone, vérifiez les routines existantes avant d’enregistrer le déclencheur et l’action personnalisée. [Confirmez ensuite le test sur le PC](BUREAU.md#routines-personnelles). L’EXE ne peut pas consulter les routines du compte.
+- **Script Home Assistant.** Ouvrez [**Alexa Smart Home**](BUREAU.md#alexa-smart-home). Après association, sélectionnez les scripts dans l’aperçu puis confirmez **Synchroniser la sélection**. Dans **Liaison Alexa**, suivez les [étapes Nabu Casa](https://support.nabucasa.com/hc/en-us/articles/25619363899677-Configuring-Amazon-Alexa-to-work-with-Home-Assistant) pour exposer uniquement les scripts choisis et lier la skill **Home Assistant Smart Home** à Amazon. Un abonnement peut être nécessaire. Vérifiez la découverte sur le téléphone. Si le script porte ce nom, essayez « Alexa, active Pause musique salon ».
+
+Les scripts correspondent à des actions prédéfinies. Le relais 1.5 doit rester actif pour recevoir leurs événements. Pour rechercher librement un titre ou demander le morceau en cours, ouvrez la skill Studio Maison. Après avoir modifié les pièces ou raccourcis, vérifiez séparément le modèle vocal, les scripts Home Assistant et les routines du téléphone.
 
 ## Pendant une interaction
 
@@ -65,7 +80,7 @@ Pour essayer l’interruption automatique, lancez une piste Qobuz à faible nive
 - **Conversation → Pendant la conversation** propose **Inchangé**, **Pause** ou **Atténuer**. Choisissez les pièces concernées, puis enregistrez. La réduction de 20 à 100 % s’applique au niveau en cours du lecteur. Sur un Echo associé, seule sa pièce peut être interrompue si elle est cochée. Un Echo non associé peut interrompre toutes les pièces cochées.
 - **Reprise automatique** permet au relais de reprendre la lecture ou de rétablir le niveau après un délai de 0 à 10 secondes à la fin ou à l’expiration du dialogue. La fin de la session Alexa peut différer de la fin de la réponse parlée. La reprise suppose que le relais a lui-même interrompu une lecture Qobuz et que la pièce, le lecteur, la file, le titre, le niveau et l’état restent compatibles. Une pause volontaire ou un arrêt doivent rester prioritaires. Si vous désactivez la reprise, la musique reste en pause ou au niveau réduit.
 - **Pour une question à Alexa hors de Studio Maison**, la skill ne reçoit [aucune notification générale de réveil de l’Echo](https://developer.amazon.com/en-US/docs/alexa/custom-skills/request-types-reference.html). L’option **Écoute locale** utilise séparément le micro par défaut du PC. Après avoir réglé **Pause** ou **Atténuer**, sélectionnez une pièce cochée et une durée de 3 à 20 secondes, puis donnez votre accord et cliquez sur **Activer le micro**. L’interruption se déclenche si le PC entend « Alexa ». Ce délai fixe peut être plus court ou plus long que la réponse. Une détection manquée ou involontaire est possible.
-- Le traitement du mot se fait sur le PC, sans enregistrer ni envoyer le son ou sa transcription. La détection nécessite un moteur vocal Windows compatible et le relais 1.4 actif. **Échap**, **Couper le micro**, la réduction ou la fermeture de la fenêtre arrêtent l’écoute. L’activation est à refaire à chaque session.
+- Le traitement du mot se fait sur le PC, sans enregistrer ni envoyer le son ou sa transcription. La détection nécessite un moteur vocal Windows compatible et le relais actif. **Échap**, **Couper le micro**, la réduction ou la fermeture de la fenêtre arrêtent l’écoute. L’activation est à refaire à chaque session.
 
 ## Commandes de lecture
 
@@ -109,7 +124,7 @@ Dans l’EXE, utilisez **Réglages** pour démarrer ou arrêter le relais et act
 | Désactiver les prochains démarrages, sans interrompre la session en cours | [Desactiver-demarrage-Alexa.cmd](Desactiver-demarrage-Alexa.cmd) |
 | Réactiver le prochain démarrage | [Activer-demarrage-Alexa.cmd](Activer-demarrage-Alexa.cmd) |
 
-Un arrêt volontaire ne modifie pas l’inscription au démarrage. Pour tout arrêter, coupez d’abord la lecture dans chaque pièce, désactivez le démarrage puis arrêtez le relais. Les enceintes réseau peuvent continuer leur lecture indépendamment du relais. La VM reste disponible pour les autres usages. Pour désactiver aussi les tests sur le compte développeur, passez **Test** sur **Off**.
+Un arrêt volontaire ne modifie pas l’inscription au démarrage. Pour tout arrêter, coupez d’abord la lecture dans chaque pièce, désactivez le démarrage puis arrêtez le relais. Les enceintes réseau peuvent continuer leur lecture indépendamment du relais. La VM reste disponible pour les autres usages. **Gestion Alexa → Désactiver la skill** coupe la liaison de développement sans supprimer le brouillon. Les scripts Home Assistant et les routines du téléphone se retirent séparément.
 
 Le [superviseur](pilote/surveillance_pc.py) surveille le serveur, le tunnel et, si nécessaire, le lecteur autonome. Si le tunnel s’arrête ou échoue à trois sondes consécutives, il relance la connexion sans lancer de morceau. En mode rapide, le relais réinscrit la nouvelle adresse dans Amazon. Un tunnel nommé conserve son adresse et son chemin lors d’une reconnexion. Un arrêt volontaire rétablit le service Amazon d’origine. Si la destination a été modifiée ailleurs, le relais refuse de la remplacer.
 
@@ -117,7 +132,7 @@ Si l’état tarde à changer, vérifiez le réseau, le service VirtualBox et l�
 
 ## Préparer une autre installation Windows
 
-Le code peut être développé sur un second PC avec Git. **Un seul relais à la fois pour une même skill.** Arrêtez le premier et vérifiez que le service de démonstration est rétabli avant de changer de machine. Chaque PC a sa propre configuration privée. Une seule VM suffit sur le même réseau.
+Le code peut être développé sur un second PC avec Git. **Un seul relais à la fois pour une même skill.** Arrêtez le premier et vérifiez que la destination initiale est rétablie avant de changer de machine. Les brouillons créés sans destination initiale par l’EXE sont reconnus grâce à une preuve privée sur le PC de création. Git ne transporte ni cette preuve ni les autorisations du foyer. Une seule VM suffit sur le même réseau.
 
 Prérequis testés sur Windows x64 avec Python 3.14, Node.js 24 et Music Assistant 2.11.1. Utilisez Python 3.11 ou supérieur avec le lanceur `py`, Node.js et npm. Exécutez les commandes depuis la racine du dépôt dans PowerShell.
 
@@ -133,7 +148,7 @@ Receive-CheckedFile 'https://github.com/cloudflare/cloudflared/releases/download
 & "$outils\node_modules\.bin\ask.cmd" configure -p studio-maison
 ```
 
-Autorisez uniquement le compte Amazon développeur propriétaire de la skill. Répondez **Non** à l’association AWS, qui est inutile pour ce mode. Si le profil ASK existe déjà et fonctionne, sautez sa configuration. Pour le parcours historique depuis les sources, vérifiez que le [modèle du kit](pilote/fr-FR.json) est compilé et le mode Test activé. Pour l’EXE 1.3, utilisez **Synchroniser la sélection** et laissez en place le modèle personnalisé du foyer. Le point d’entrée initial attendu est celui du modèle Amazon `ReflectorTemplateSkill`. Le lanceur refuse une destination personnalisée ou plusieurs régions.
+Autorisez uniquement le compte Amazon développeur propriétaire de la skill. Répondez **Non** à l’association AWS, qui est inutile pour ce mode. Si le profil ASK existe déjà et fonctionne, sautez sa configuration. Pour le parcours historique depuis les sources, vérifiez que le [modèle du kit](pilote/fr-FR.json) est compilé et le mode Test activé. Le point d’entrée initial de ce parcours est le service de démonstration Amazon `ReflectorTemplateSkill`. Un brouillon sans point d’entrée n’est accepté qu’avec la preuve de création locale du kit. Le lanceur refuse une destination externe ou plusieurs régions. Dans l’EXE, utilisez **Synchroniser la sélection** pour mettre à jour le modèle du foyer.
 
 Pour l’association historique par la commande `--connecter` ci-dessous, activez un seul lecteur Web Sendspin et une seule instance Qobuz. Dans Music Assistant, vérifiez que le lecteur est bien celui du PC voulu. Cette opération remplace l’association locale. Si l’EXE a déjà configuré ce foyer, utilisez ses réglages pour toute modification. Le Skill ID est accessible dans la liste des skills Amazon. L’adresse IPv4 est celle de la VM, sans port ni préfixe.
 
@@ -166,6 +181,7 @@ Le démarrage est installé pour ce compte uniquement, sans mot de passe enregis
 - La [connexion](pilote/connexion_pc.py) utilise le flux de connexion Home Assistant de Music Assistant. Le profil protégé par DPAPI dans la session Windows contient les jetons Music Assistant et, le cas échéant, Cloudflare, l’identité du serveur, les lecteurs, l’empreinte du compte Alexa et la destination à restaurer. ASK CLI gère ses propres accès dans `%USERPROFILE%\.ask`. Ne copiez aucun de ces fichiers dans Git ni dans un autre foyer.
 - La [mémoire du relais](pilote/memoire_pc.py) conserve la dernière pièce et les minuteries dans un fichier protégé par le compte Windows du foyer. Ces réglages ne sont pas inclus dans l’EXE distribué.
 - Les [réglages de conversation](pilote/dialogue_pc.py) et les associations d’Echo sont protégés dans le profil Windows du foyer. Les noms locaux des Echo servent à les repérer dans l’application. La synchronisation transmet les phrases des [raccourcis](pilote/raccourcis_pc.py) des pièces sélectionnées à Amazon. Évitez les noms et expressions contenant des informations personnelles.
+- **Alexa Smart Home** nécessite un jeton administrateur Home Assistant dédié. Windows le protège avec DPAPI. Le [client local](pilote/smart_home.py) utilise HTTP et l’[écoute sortante](pilote/ecoute_ha.py) utilise WebSocket sans chiffrement sur le réseau privé du foyer. Vérifiez l’adresse et le port avant autorisation. Ne transmettez ce jeton ni à Amazon ni au dépôt. Aucun port entrant supplémentaire n’est ouvert.
 - L’[API Music Assistant](https://contributors.music-assistant.io/api/) est utilisée en HTTP privé sur le port 8095. Le contrôle de l’identifiant du serveur détecte un changement d’instance. Le transport local exige un réseau de confiance. N’ouvrez aucun port du routeur pour cette méthode.
 - Le relais crée un [jeton d’intégration Music Assistant](https://github.com/music-assistant/server/blob/2.11.1/music_assistant/controllers/webserver/auth.py) de 365 jours pour le compte associé. Il vérifie chaque jour si un renouvellement est nécessaire et le prépare 30 jours avant l’échéance. Il vérifie et enregistre le nouvel accès avant de révoquer son propre ancien jeton. Des droits révoqués, un long arrêt ou une expiration du compte Amazon ou Qobuz peuvent nécessiter une nouvelle authentification.
 - La supervision ne comporte aucune minuterie de session. Avec un tunnel nommé, la première configuration et les changements de destination restent soumis au délai de propagation d’Amazon. Dans les deux modes, le relais Windows fonctionne sans [déploiement Lambda](INSTALLATION.md#3-préparer-laccès-sécurisé-de-ce-foyer).
@@ -174,12 +190,14 @@ Le démarrage est installé pour ce compte uniquement, sans mot de passe enregis
 
 Le lecteur autonome a diffusé Qobuz sur les haut-parleurs du PC avec le lecteur Web au repos. Le processus du tunnel rapide a été interrompu pendant la lecture. La file a continué et les commandes Amazon ont fonctionné sur le nouveau tunnel après environ cinq minutes de propagation. La tâche a aussi repris une VM enregistrée en mode silencieux. Le passage au-delà de deux heures a été contrôlé avec une horloge simulée. Pour chaque nouveau foyer, testez séparément les noms synchronisés dans la console, l’écoute simultanée et les commandes au microphone. Le redémarrage physique de Windows, le tunnel nommé avec un domaine réel et les [Phantom dans les deux pièces](DEVIALET.md) restent à vérifier.
 
+Pour la 1.5, le diagnostic en lecture seule a reconnu une skill existante et son activation. La création sur un compte vierge, la réparation, le retrait et les scripts Home Assistant ont été testés en simulation. La liaison à Home Assistant Smart Home, les routines du téléphone et les essais sur Echo demandent une vérification sur place.
+
 Les tests automatisés emploient des données fictives. Pour les rejouer, utilisez la racine du projet.
 
 ```powershell
 py -3 -B -m unittest discover -s pilote -v
 $env:NODE_PATH = Join-Path $env:LOCALAPPDATA 'StudioMaison\Alexa\pc\node_modules'
-node --test pilote/test_relais_pc.cjs
+node --test pilote/test_relais_pc.cjs pilote/test_evenements_ha.cjs
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\windows\Tests-Demarrage.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\windows\Tests-Reprise.ps1
 ```

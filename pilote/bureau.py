@@ -16,12 +16,13 @@ from connexion_pc import (ErreurPC, MusicAssistant, adresse_privee, charger_prof
 from console_pc import manifeste
 from controle_pc import commande_pc, resultats_qobuz, verifier_destination
 from dialogue_pc import configurer_dialogue, contexte_dialogue, etat_dialogue
+from foyer_prive import raccourcis_bureau, suivre_routine
 from interruption_pc import annuler as priorite_utilisateur, ouvrir as interrompre
 from lambda_function import MEDIA, NAMES, Refus
 from modele_pieces import MAX_PIECES_ALEXA, exemple, zones_actives
 from pieces_pc import (commande_pieces, configurer_pieces, destination, inventaire,
                        resume_pieces)
-from raccourcis_pc import actions_raccourcis, decrire_raccourcis, valider_raccourcis
+from raccourcis_pc import actions_raccourcis, valider_raccourcis
 from sendspin_pc import _programme, verifier_sortie
 from tunnel_pc import configurer_tunnel, etat_tunnel
 from zones_ha import importer_zones
@@ -31,7 +32,7 @@ RACINE = Path(__file__).resolve().parents[1]
 MAX_REQUETE = 1024 * 1024
 SILENCIEUX = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SKILL = re.compile(r"amzn1\.ask\.skill\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
-PHASES = {"connecté", "arrêté", "restauration à vérifier", "préparation du lecteur",
+PHASES = {"connecté", "arrêté", "lecture locale", "restauration à vérifier", "préparation du lecteur",
           "attente du lecteur ou du serveur", "reconnexion en attente", "connexion à Alexa",
           "attente du routage Amazon", "vérification du routage Amazon", "lecteur autonome à associer"}
 
@@ -193,7 +194,9 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         choix = next((p for p in pieces if p["zone"] == piece), pieces[0] if pieces else None)
         resultat.update(etat_tunnel(profil))
         resultat.update(etat_dialogue(profil))
-        resultat.update(raccourcis=decrire_raccourcis(profil), actions_raccourcis=actions_raccourcis())
+        from smart_home import etat_smart
+        resultat.update(raccourcis=raccourcis_bureau(profil), actions_raccourcis=actions_raccourcis(),
+                        smart_home=etat_smart(profil), alexa_desactivee=bool(profil.get("alexa_desactivee")))
         resultat.update(pieces=pieces, piece=choix["zone"] if choix else "",
                         zones_alexa=zones_actives(profil), synchronise="zones_alexa" in profil,
                         plafond=choix["plafond"] if choix else 5,
@@ -203,7 +206,7 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
-        resultat["modele_actuel"] = modele_actuel(profil)
+        resultat["modele_actuel"] = modele_actuel(profil) and not resultat["alexa_desactivee"]
         if resultat["modele_actuel"]:
             from modele_pieces import exemples_commandes
             resultat["exemples_commandes"] = exemples_commandes(resultat["zones_alexa"])
@@ -227,7 +230,8 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
         if not choix:
             raise Refus("Choisissez un lecteur dans Pièces pour commencer.")
         _lecture(resultat, service, profil, groupe)
-        resultat["connecte"] = bool(resultat["routage"] and resultat["lecteur"] and resultat["qobuz"])
+        resultat["connecte"] = bool(resultat["routage"] and resultat["lecteur"] and resultat["qobuz"]
+                                    and not resultat["alexa_desactivee"])
     except (ErreurPC, Refus) as exc:
         resultat["message"] = str(exc)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -362,6 +366,28 @@ def bilan():
                 "Vérifiez les points signalés puis relancez le test.")
 
 
+def _gestion_alexa(requete):
+    from installation_alexa import executer as installation
+    if requete["action"] == "diagnostic_alexa":
+        return installation(requete)
+    with verrou(modifier=True) as libre:
+        if not libre:
+            raise Refus("Arrêtez le relais avant de modifier la skill.")
+        resultat = installation(requete)
+        if resultat["ok"] and (dossier_pc() / "lecteur.dpapi").is_file():
+            # La compilation peut avoir enregistré de nouvelles preuves. Relire le
+            # profil sous le même verrou avant de toucher uniquement au statut local.
+            profil = charger_profil()
+            if resultat.get("skill") != profil["skill"]:
+                raise Refus("Le foyer a changé. Vérifiez la skill dans Gestion Alexa.")
+            if requete["action"] == "retirer_alexa" and resultat.get("active") is False:
+                enregistrer_profil(dict(profil, alexa_desactivee=True))
+            elif profil.get("alexa_desactivee") and (resultat.get("active") or resultat.get("differee")):
+                profil.pop("alexa_desactivee")
+                enregistrer_profil(profil)
+        return resultat
+
+
 def executer(requete):
     if not isinstance(requete, dict):
         raise Refus("Requête invalide.")
@@ -379,6 +405,13 @@ def executer(requete):
         return dict(ok=True, zones=zones, message="" if zones else "Aucune pièce trouvée dans Home Assistant.")
     if action == "bilan":
         return bilan()
+    if action in ("diagnostic_alexa", "installer_alexa", "reparer_alexa", "retirer_alexa"):
+        return _gestion_alexa(requete)
+    if action == "routine":
+        return suivre_routine(charger_profil(), requete)
+    if action in ("smart_connecter", "smart_apercu", "smart_synchroniser", "smart_retirer", "smart_oublier"):
+        from smart_home import executer as smart_home
+        return smart_home(requete)
     if action in ("conversation", "detecter_echo", "associer_echo", "oublier_echo", "annuler_echo"):
         if action == "detecter_echo" and not relais_actif():
             raise Refus("Démarrez le relais 1.4 avant de détecter un Echo.")
@@ -422,6 +455,8 @@ def executer(requete):
             profil = charger_profil()
             if action == "synchroniser":
                 from assistant_alexa import synchroniser
+                if profil.get("alexa_desactivee"):
+                    raise Refus("Réactivez la skill dans Gestion Alexa avant de synchroniser les pièces.")
                 if profil.get("temporaire"):
                     raise Refus("Restaurez la destination Alexa avant la synchronisation.")
                 return synchroniser(profil, requete.get("zones"))
@@ -435,7 +470,7 @@ def executer(requete):
                 lignes = valider_raccourcis(profil, requete.get("raccourcis"))
                 modifie = dict(profil, raccourcis=lignes)
                 enregistrer_profil(modifie)
-                return dict(ok=True, raccourcis=decrire_raccourcis(modifie),
+                return dict(ok=True, raccourcis=raccourcis_bureau(modifie),
                             message="Raccourcis enregistrés. Synchronisez la sélection dans Commandes Alexa.")
             modifie = configurer_pieces(_service(profil), profil, requete.get("pieces"))
             pieces = resume_pieces(modifie)
@@ -479,7 +514,8 @@ def executer(requete):
                 if profil["skill"] == skill:
                     return dict(ok=True, message="Cette skill est déjà associée.")
                 contenu, _ = manifeste(skill)
-                if not contenu["apis"]["custom"]["endpoint"]["uri"].endswith(":function:ReflectorTemplateSkill"):
+                from assistant_alexa import service_compatible
+                if not service_compatible(skill, contenu):
                     raise Refus("La skill possède déjà un service personnalisé. Aucun changement.")
                 profil.pop("compte", None)
                 profil.pop("origine", None)
@@ -488,6 +524,7 @@ def executer(requete):
                 profil.pop("tentative_alexa", None)
                 profil.pop("raccourcis", None)
                 profil.pop("raccourcis_alexa", None)
+                profil.pop("alexa_desactivee", None)
                 enregistrer_profil(dict(profil, skill=skill))
                 return dict(ok=True, message="Skill modifiée. Relancez le relais pour vérifier son compte.")
         if not isinstance(requete.get("adresse"), str):

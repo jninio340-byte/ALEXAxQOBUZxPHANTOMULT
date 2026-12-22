@@ -86,8 +86,8 @@ namespace StudioMaison
                     p.Children.Add(EtapeMusique());
                     break;
                 case 3:
-                    h="Configurer Alexa";
-                    introduction="Chaque foyer utilise son propre compte développeur Amazon et sa skill Studio Maison.";
+                    h="Installer Studio Maison sur Alexa";
+                    introduction="Utilisez le compte développeur Amazon des Echo de ce foyer. La skill reste en développement.";
                     p.Children.Add(Alexa());
                     break;
                 case 4:
@@ -195,36 +195,61 @@ namespace StudioMaison
         }
         private string Identifiant(){return skill.Trim();}
         private UIElement Alexa(){
+            var connexion=Bouton("Connexion Amazon",AutoriserAmazon,false,"open");
+            var installer=Bouton("Installer la skill",()=>OperationAlexa("installer_alexa"),true,"install");
+            connexion.VerticalAlignment=installer.VerticalAlignment=VerticalAlignment.Center;
+            var manuel=AlexaManuelle();
+            manuel.Visibility=optionsAlexaOuvertes?Visibility.Visible:Visibility.Collapsed;
+            var ouvrir=Lien("Configuration manuelle",()=>{
+                optionsAlexaOuvertes=!optionsAlexaOuvertes;
+                manuel.Visibility=optionsAlexaOuvertes?Visibility.Visible:Visibility.Collapsed;
+            },"settings");
+            var etatRelais=T("",14,"#874416");
+            actualiserVue+=()=>{
+                installer.IsEnabled=!AlexaBloquee();
+                etatRelais.Text=ConsigneRelaisAlexa();
+                etatRelais.Visibility=AlexaBloquee()?Visibility.Visible:Visibility.Collapsed;
+            };
+            return P(
+                Duo(P(T("1. Autoriser Studio Maison",16,Encre,650),Trou(0,5),
+                    T("Validez la connexion dans le navigateur, puis dans la fenêtre Amazon. Répondez non à la proposition de lier AWS.",14,Gris)),connexion),
+                Filet(),
+                Duo(P(T("2. Installer la skill en français",16,Encre,650),Trou(0,5),
+                    T("Studio Maison réutilise ou crée la skill, puis compile les commandes. Le premier démarrage du relais peut être nécessaire pour activer les tests.",14,Gris)),installer),
+                Trou(0,9),etatRelais,
+                amazon.Lire("message").Length>0?Aide(amazon.Lire("message"),!amazon.Oui("ok")):null,
+                Trou(0,9),Commandes(Lien("Gestion Alexa",()=>Aller(11),"pulse"),ouvrir),manuel);
+        }
+        private UIElement AlexaManuelle(){
             var id=Champ("Identifiant de la skill Studio Maison",skill,64);
             id.TextChanged+=(s,e)=>skill=id.Text.Trim();
-            var auth=Bouton("Connexion Amazon",AutoriserAmazon,false,"open");
             var lookup=Bouton("Retrouver ma skill",()=>ChercherSkill("etat"),false,"search");
             var creer=Bouton("Créer une skill",()=>ChercherSkill("creer"),false,"open");
             var config=Bouton("Configurer et compiler",()=>{
-                if(etat.Oui("relais")){Afficher("Arrêtez le relais dans Réglages avant de reconfigurer la skill.",true);return;}
+                if(AlexaBloquee()){Afficher(ConsigneRelaisAlexa(),true);return;}
                 if(Confirmer("Vérifier Studio Maison, importer le modèle français dans le brouillon de démonstration et activer les tests de développement ? Aucune publication sur le store."))ChercherSkill("configurer");
-            },true,"check");
-            return P(Commandes(auth,lookup),Trou(0,6),
-                T("Connectez-vous au compte des Echo du foyer. Dans la fenêtre de l’outil Amazon, confirmez la connexion, puis répondez non à la proposition de lier AWS.",14,Gris),
-                Filet(),T("Première installation chez Amazon",16,Encre,650),Trou(0,6),
-                T("Dans la console, créez « Studio Maison » en French (FR). Sélectionnez Music & Audio, Custom, Provision your own, puis Start from Scratch.",14,Gris),
-                Trou(0,11),Commandes(creer,Lien("Ouvrir la console",()=>Ouvrir(Console))),Trou(0,12),
-                Etiquette("Identifiant de la skill",id),Trou(0,5),T("Exemple : amzn1.ask.skill.…  ·  Utilisez uniquement la skill de ce foyer.",13,Gris),
-                Trou(0,14),Commandes(config,Lien("Voir le modèle",()=>Ouvrir(service.Chemin(@"pilote\fr-FR.json")))),
-                amazon.Count>0?Aide(amazon.Lire("message"),!amazon.Oui("ok")):null);
+            },false,"check");
+            actualiserVue+=()=>{config.IsEnabled=creer.IsEnabled=!AlexaBloquee();};
+            return P(Filet(),T("Configuration manuelle",16,Encre,650),Trou(0,6),
+                T("Retrouvez le brouillon existant. Si Amazon exige une création manuelle, choisissez Studio Maison, French (FR), Music & Audio, Custom, Provision your own puis Start from Scratch.",14,Gris),
+                Trou(0,11),Commandes(lookup,creer,Lien("Ouvrir la console",()=>Ouvrir(Console))),Trou(0,10),
+                Etiquette("Identifiant de la skill",id),Trou(0,5),T("Collez seulement le Skill ID de ce foyer, de la forme amzn1.ask.skill.…",13,Gris),
+                Trou(0,12),Commandes(config,Lien("Voir le modèle",()=>Ouvrir(service.Chemin(@"pilote\fr-FR.json")))));
         }
         private void AutoriserAmazon(){
             if(!Confirmer("L’outil officiel ASK CLI va ouvrir la connexion Amazon. Utilisez le compte développeur du foyer et répondez non à l’association AWS. Continuer ?"))return;
             try {
                 var app=service.ConnexionAmazon();
-                Afficher("Terminez la connexion dans le navigateur et dans la fenêtre Amazon, puis cliquez sur « Retrouver ma skill ».");
+                diagnosticAlexa=null;amazon=new Etat();
+                Aller(vue);
+                Afficher("Terminez la connexion dans le navigateur et la fenêtre Amazon, puis "+(vue==2?"cliquez sur « Installer la skill ».":"cliquez sur « Vérifier Alexa »."));
                 if(app!=null)app.Dispose();
             } catch{Afficher("L’outil de connexion Amazon est indisponible.",true);}
         }
         private void ChercherSkill(string action){
             _=ActionLocale(action=="configurer"?"Vérification et compilation du modèle chez Amazon…":"Vérification du compte Amazon…",
                 ()=>service.Appel(action,new {skill=Identifiant()},action=="configurer"?300:80,true),r=>{
-                    amazon=r;if(r.Lire("skill").Length>0)skill=r.Lire("skill");Aller(2);
+                    amazon=r;diagnosticAlexa=null;if(r.Lire("skill").Length>0)skill=r.Lire("skill");Aller(2);
                     if(r.Oui("console")&&action=="creer")Ouvrir(Console+"/create-new-skill/name");
                 },false);
         }

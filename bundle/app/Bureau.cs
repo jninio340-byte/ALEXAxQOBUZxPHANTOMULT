@@ -19,9 +19,9 @@ namespace StudioMaison
         private Etat etat=new Etat(), machine=new Etat(), lancement=new Etat();
         private string nom,adresse="",skill="",categorie="Titre",texteRecherche="";
         private int port=80,vue=-1,etape;
-        private readonly Button[] menu=new Button[11];
-        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic","Pièces","Tunnel Alexa","Commandes Alexa","Conversation","Raccourcis","Écoute locale"};
-        private readonly string[] symboles={"grid","note","install","settings","pulse","speaker","cloud","mic","discussion","flash","ecoute"};
+        private readonly Button[] menu=new Button[13];
+        private readonly string[] pages={"Tableau de bord","Lecteur Qobuz","Installation","Réglages","Diagnostic","Pièces","Tunnel Alexa","Commandes Alexa","Conversation","Raccourcis","Écoute locale","Gestion Alexa","Alexa Smart Home"};
+        private readonly string[] symboles={"grid","note","install","settings","pulse","speaker","cloud","mic","discussion","flash","ecoute","skill","maison"};
         private DateTime prochainInventaire;
         private int disponibles;
         private readonly ContentControl corps=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
@@ -53,7 +53,9 @@ namespace StudioMaison
             "Choisissez les pièces à commander en français avec Alexa.",
             "Réglez les échanges avec Studio Maison et associez vos Echo.",
             "Donnez une phrase courte à vos commandes préférées.",
-            "Détectez le mot « Alexa » avec le microphone de ce PC."
+            "Détectez le mot « Alexa » avec le microphone de ce PC.",
+            "Vérifiez votre compte développeur et votre skill Studio Maison.",
+            "Préparez vos scripts Home Assistant et leur découverte par Alexa."
         };
         internal Bureau(Services moteur) {
             service=moteur;nom=service.Nom();nomFoyer.Text=nom;
@@ -80,7 +82,8 @@ namespace StudioMaison
                 await Rafraichir(false);
                 lancement=await t;
                 if(ferme)return;
-                if(vue<0) Aller(etat.Oui("profil")?0:2);
+                if(vue<0) Aller(!etat.Oui("profil")?2:
+                    Environment.GetCommandLineArgs().Contains("--smart-home")?12:0);
                 else actualiserVue();
                 horloge.Start();
             };
@@ -97,13 +100,13 @@ namespace StudioMaison
         private UIElement Navigation(){
             var rail=new DockPanel{Background=B("#0E302D"),LastChildFill=true};
             var marque=H(Badge("marque",38,"#ACF4D6","#093C34"),Trou(11),T("Studio Maison",19,"White",700));
-            marque.Margin=M(18,24,12,21);
+            marque.Margin=M(18,20,12,16);
             var entete=P(marque);DockPanel.SetDock(entete,Dock.Top);rail.Children.Add(entete);
             var ident=Colonnes(21,11,-1,18);
             Placer(ident,I("home",20,"#A6DCCC"));Placer(ident,P(T("Foyer actif",12,"#ACCDC4"),nomFoyer),2);Placer(ident,I("right",15,"#CBEBE0"),3);
             var foyer=Bouton("Modifier le foyer",()=>Aller(3));foyer.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             foyer.Padding=M(13,11,11,11);foyer.Background=B("#1D433D");foyer.BorderBrush=B("#31554F");foyer.Content=ident;
-            foyer.Margin=M(15,0,15,16);entete.Children.Add(foyer);
+            foyer.Margin=M(15,0,15,12);entete.Children.Add(foyer);
             var bas=P();bas.Margin=M(16,0,16,19);DockPanel.SetDock(bas,Dock.Bottom);rail.Children.Add(bas);
             bas.Children.Add(VoyantMicro());
             var aide=Bouton("Guide du foyer",()=>Guide());
@@ -111,11 +114,11 @@ namespace StudioMaison
             aide.HorizontalContentAlignment=HorizontalAlignment.Left;aide.Background=Brushes.Transparent;aide.BorderThickness=new Thickness(0);
             aide.Padding=M(12,9,10,9);bas.Children.Add(aide);
             bas.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(3,14,3,14)});
-            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.4",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
+            var local=H(I("pc",16,"#9ABFB6"),Trou(9),T("Windows  ·  1.5",12,"#B4D1C9"));local.Margin=M(11,0,0,0);bas.Children.Add(local);
             var nav=P();nav.Margin=M(13,0,10,0);
-            foreach(int i in new[]{0,1,5,7,8,9,10,2,6,3,4}){
-                if(i==7||i==2)nav.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(9,8,10,10)});
-                int idx=i;var b=Bouton(pages[i],()=>Aller(idx));b.Padding=M(11,9,5,9);b.Margin=M(0,0,0,2);
+            foreach(int i in new[]{0,1,5,7,8,9,12,10,2,11,6,3,4}){
+                if(i==7||i==2)nav.Children.Add(new Border{Height=1,Background=B("#31554E"),Margin=M(9,6,10,7)});
+                int idx=i;var b=Bouton(pages[i],()=>Aller(idx));b.Padding=M(11,7,4,7);b.MinHeight=34;b.Margin=M(0,0,0,2);
                 b.HorizontalContentAlignment=HorizontalAlignment.Left;b.BorderThickness=new Thickness(0);menu[i]=b;nav.Children.Add(b);
             }
             rail.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});ColorerMenu();return rail;
@@ -164,6 +167,8 @@ namespace StudioMaison
                 case 8:corps.Content=Conversation();break;
                 case 9:corps.Content=Raccourcis();break;
                 case 10:corps.Content=EcouteLocale();break;
+                case 11:corps.Content=InstallationAlexa();break;
+                case 12:corps.Content=SmartHome();break;
             }
             actualiserVue();defilement.ScrollToTop();
             if(page==2&&etape==5)PrevoirBilan();
@@ -183,6 +188,8 @@ namespace StudioMaison
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.White};
             var cont=P(T("Utiliser Studio Maison",25,Encre,650),Trou(0,18),
                 Presentation("install","Nouveau foyer","Suivez les six étapes de la rubrique Installation. Chaque logement conserve son PC, ses appareils et ses propres comptes."),
+                Filet(),Presentation("skill","Installer la skill","Dans Installation → Alexa, connectez le compte Amazon du foyer puis choisissez Installer la skill. Gestion Alexa permet de vérifier les autorisations, réparer le modèle ou désactiver la skill de développement."),
+                Filet(),Presentation("maison","Commander sans ouvrir la skill","Dans Alexa Smart Home, sélectionnez les scripts Home Assistant à créer. Exposez-les ensuite à Alexa. Pour une routine personnelle, ouvrez Raccourcis et choisissez Préparer une routine."),
                 Filet(),Presentation("speaker","Organiser le foyer","Ouvrez Pièces pour ajouter ou importer vos pièces depuis Home Assistant. Affectez à chacune un lecteur de Music Assistant. Le plafond vaut 5 % par défaut."),
                 Filet(),Presentation("note","Écouter Qobuz","Dans Lecteur Qobuz, choisissez une ou plusieurs pièces. Écouter remplace les files sélectionnées. Pour partager une file, sélectionnez les membres exacts d’un groupe permanent Music Assistant."),
                 Filet(),Presentation("mic","Commander depuis Alexa","Dites « Alexa, Studio Maison », puis une phrase proposée. Dans Conversation, vous pouvez enchaîner les demandes tant qu’Alexa écoute et choisir la pièce de chaque Echo."),
@@ -210,7 +217,7 @@ namespace StudioMaison
             if(!adresseModifiee && Services.Adresse(etat.Lire("adresse")))adresse=etat.Lire("adresse");
             if(skill.Length==0)skill=etat.Lire("skill");
             bool ok=etat.Oui("connecte")&&etat.Oui("lecteur")&&etat.Oui("qobuz");
-            etatEntete.Text=ok?"En ligne":etat.Oui("relais")?"À vérifier":etat.Oui("profil")?"Relais arrêté":"À configurer";
+            etatEntete.Text=ok?"En ligne":etat.Oui("alexa_desactivee")?"Skill désactivée":etat.Oui("relais")?"À vérifier":etat.Oui("profil")?"Relais arrêté":"À configurer";
             signal.Background=etatEntete.Foreground=B(ok?Vert:"#925020");pastille.Background=B(ok?Menthe:"#FFEEDC");
             actualiserVue();
             PrevoirBilan();

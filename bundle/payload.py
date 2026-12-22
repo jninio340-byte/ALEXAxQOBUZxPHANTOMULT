@@ -53,6 +53,8 @@ SOURCES = {
         "zones_ha.py", "modele_pieces.py", "groupes_pc.py",
         "commandes_pc.py", "lexique_pc.py", "memoire_pc.py", "options_pc.py",
         "dialogue_pc.py", "interruption_pc.py", "raccourcis_pc.py",
+        "preuve_alexa.py", "installation_alexa.py", "foyer_prive.py", "smart_home.py",
+        "scripts_ha.py", "ecoute_ha.py", "evenements_ha.js",
         "testeur_vocal.py", "transfert_pc.py",
         "surveillance_pc.py", "fr-FR.json", "relais_pc.js", "app.js", "simulateur.html",
         "style.css", "foyer.css", "foyer.html", "foyer.js"),
@@ -63,7 +65,8 @@ SOURCES = {
              "pieces.png", "tunnel.png", "bilan.png", "lecteur.png",
              "multiroom.png", "commandes-alexa.png", "import-ha.png",
              "test-vocal.png", "options-lecture.png", "conversation.png",
-             "raccourcis.png", "ecoute-locale.png"),
+             "raccourcis.png", "ecoute-locale.png", "installation-alexa.png",
+             "gestion-alexa.png", "routine.png", "smart-home.png", "liaison-alexa.png"),
     "": ("BUREAU.md", "ALEXA-PC.md", "ALEXA.md", "DEVIALET.md", "INSTALLATION.md", "README.md", "LIRE-AVANT.txt"),
 }
 

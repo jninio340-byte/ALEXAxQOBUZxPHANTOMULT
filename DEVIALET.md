@@ -2,7 +2,7 @@
 
 **À réaliser sur place.** Choisissez un morceau Qobuz que vous connaissez et gardez-le comme référence dans Music Assistant (MA). Une réponse d’Alexa, le bilan de l’application ou un compteur qui avance ne suffisent pas à valider le son.
 
-Dans Studio Maison 1.4, **Audio → Détecter** liste les sorties Windows et [**Pièces**](BUREAU.md#enceintes-du-foyer) recense les lecteurs du serveur MA associé. Le salon et la cuisine sont ici deux exemples de pièces. Le fabricant, le protocole et les informations fournies par MA déterminent si une enceinte est utilisable. La compatibilité des Phantom Ultimate reste à confirmer par les essais ci-dessous.
+Dans Studio Maison 1.5, **Audio → Détecter** liste les sorties Windows et [**Pièces**](BUREAU.md#enceintes-du-foyer) recense les lecteurs du serveur MA associé. Le salon et la cuisine sont ici deux exemples de pièces. Le fabricant, le protocole et les informations fournies par MA déterminent si une enceinte est utilisable. La compatibilité des Phantom Ultimate reste à confirmer par les essais ci-dessous.
 
 ## Préparer les deux pièces
 
@@ -25,7 +25,7 @@ Si une pièce inattendue joue, si le niveau augmente brusquement ou si le volume
 
 1. Après l’association du serveur, arrêtez le relais dans **Réglages** s’il fonctionne. Ouvrez **Pièces**. La liste des lecteurs se renouvelle toutes les 15 secondes. Utilisez **Actualiser les lecteurs** pour relancer la recherche immédiatement. En cas d’indisponibilité, vérifiez dans MA le protocole, l’appairage et le contrôle du volume.
 2. Créez les pièces avec **Ajouter une pièce** ou [reprenez leurs noms dans Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Choisissez la paire 108 dB au **Salon** et la 98 dB en **Cuisine**. Réglez séparément les [plafonds](BUREAU.md#réglages-disponibles), puis cliquez sur **Enregistrer les pièces**. Le plafond proposé est de 5 % par pièce, réglable de 1 à 15 % sur une enceinte réseau. L’enregistrement ne baisse pas le volume en cours.
-3. Sélectionnez les deux pièces dans [**Commandes Alexa**](BUREAU.md#commandes-alexa) et confirmez la synchronisation. Un modèle 1.3 déjà synchronisé pour ces mêmes pièces sans raccourci personnalisé reste utilisable. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Vérifiez les écarts avant de relancer le relais et d’effectuer les [vérifications finales](BUREAU.md#vérifications-finales). Dans **Lecteur Qobuz**, essayez chaque pièce séparément. Vérifiez que l’autre pièce reste silencieuse.
+3. Sélectionnez les deux pièces dans [**Commandes Alexa**](BUREAU.md#commandes-alexa) et confirmez la synchronisation. Un modèle 1.3 ou 1.4 déjà synchronisé pour ces mêmes pièces et raccourcis reste utilisable. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Vérifiez les écarts avant de relancer le relais et d’effectuer les [vérifications finales](BUREAU.md#vérifications-finales). Dans **Lecteur Qobuz**, essayez chaque pièce séparément. Vérifiez que l’autre pièce reste silencieuse.
 4. Depuis la [console Alexa](ALEXA-PC.md), ouvrez la skill puis essayez « Joue au salon le titre Get Lucky de Daft Punk ». Arrêtez la lecture au salon avant de tester « Joue dans la cuisine le titre Get Lucky de Daft Punk ». Répétez ensuite au microphone de l’Echo et notez séparément les résultats.
 
 ## Vérifier les commandes de lecture
@@ -43,8 +43,9 @@ Utilisez un lecteur individuel par pièce et commencez à très faible volume. D
 2. Activez **Enchaîner les commandes** et enregistrez. Ouvrez la skill puis demandez le titre en cours et « titre suivant » pendant qu’Alexa écoute encore. Après expiration du dialogue, rouvrez la skill avant la commande suivante.
 3. Dans [**Conversation**](BUREAU.md#conversation), sélectionnez **Pause**, le salon et **Reprise automatique**. Lancez une piste Qobuz. Ouvrez Studio Maison sur l’Echo du salon, terminez le dialogue et écoutez la reprise de la même piste après le délai choisi. Vérifiez que la cuisine ne réagit pas. Recommencez avec la musique déjà en pause, puis avec un arrêt volontaire pendant le dialogue. Dans ces deux cas, aucune reprise ne doit être entendue.
 4. Essayez **Atténuer** au lieu de **Pause**. Vérifiez le niveau dans MA avant, pendant et après l’interaction. Pendant un second essai, baissez manuellement le volume. Le niveau précédent ne doit pas être rétabli à la place du réglage manuel.
-5. Si vous avez créé un [raccourci](BUREAU.md#raccourcis), vérifiez la phrase dans la skill puis, si elle existe, la routine du foyer hors de la skill. Vérifiez la destination prévue par le raccourci.
+5. Si vous avez créé un [raccourci](BUREAU.md#raccourcis), vérifiez la phrase dans la skill puis, si elle existe, la [routine du foyer](BUREAU.md#routines-personnelles) hors de la skill. Confirmez le suivi local seulement après avoir entendu le résultat sur la bonne sortie.
 6. Avec l’accord des occupants, essayez séparément [**Écoute locale**](BUREAU.md#écoute-locale) sur le PC à portée de voix. Posez une question météo à Alexa. Notez si le PC entend le mot et si la durée de l’interruption convient. Coupez le micro avec **Échap**. Une nouvelle question météo ne doit plus interrompre la musique via le PC.
+7. Si vous utilisez [**Alexa Smart Home**](BUREAU.md#alexa-smart-home), vérifiez l’écoute des scripts sur le PC. Lancez une piste à faible volume dans une seule pièce. Exécutez son script de pause dans Home Assistant puis recommencez depuis l’Echo avec le nom exact de la scène exposée. Vérifiez que la seconde pièce ne réagit pas. Répétez en inversant les pièces. Un test du modèle vocal ne contrôle pas ces scripts.
 
 Revenez aux réglages souhaités pour le foyer. Pour les essais de transfert, laissez la musique sur **Inchangé** pendant le dialogue afin que la file de départ soit en lecture.
 
@@ -97,6 +98,7 @@ Après veille / après redémarrage —
 Echo réel, phrase prononcée et effet entendu —
 Echo associé, pièce implicite et pièce explicitement demandée —
 Conversation enchaînée, raccourci et routine du foyer —
+Script Home Assistant essayé localement, nom exposé à Alexa et pièce effectivement commandée —
 Pause automatique, reprise, arrêt volontaire, atténuation et volume manuel —
 Écoute locale du PC, durée utile et déclenchements manqués ou involontaires —
 Anomalies et prochain contrôle —

@@ -12,7 +12,8 @@ namespace StudioMaison
             var phase=Ligne("",13,Gris);
             var b=Bouton("Démarrer le relais",()=>{
                 bool actif=etat.Oui("relais");
-                if(!Confirmer(actif?
+                if(!Confirmer(etat.Oui("alexa_desactivee")?
+                    (actif?"Arrêter le lecteur et l’écoute des scripts du foyer ?":"Démarrer le lecteur et les scripts locaux sans activer la skill Alexa ?"):actif?
                     "Arrêter la connexion Alexa et le lecteur du PC, puis restaurer la destination précédente ? Le démarrage automatique sera conservé.":
                     "Ouvrir le relais pour ce foyer ? Un tunnel HTTPS Cloudflare recevra les demandes signées d’Amazon. La destination de la skill Studio Maison en développement sera mise à jour."))
                     return;

@@ -7,6 +7,7 @@ import subprocess
 import time
 
 from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil, node_pc, script_ask
+from preuve_alexa import creation_locale
 
 
 PROFIL_ASK = "studio-maison"
@@ -19,12 +20,13 @@ def ask(skill, action, *options):
     if not node or not cli.is_file():
         raise ErreurPC("Installez Node.js et ASK CLI selon ALEXA.md.")
     arguments = [node, str(cli), "smapi", action]
-    if action != "list-skills-for-vendor":
+    sans_skill = {"get-vendor-list", "list-skills-for-vendor", "create-skill-for-vendor"}
+    if action not in sans_skill:
         if not skill:
             raise ErreurPC("Indiquez la skill à utiliser.")
         arguments.extend(["--skill-id", skill])
     arguments.extend(["--profile", PROFIL_ASK])
-    if action not in ("get-skill-status", "list-skills-for-vendor"):
+    if action not in sans_skill and action != "get-skill-status":
         arguments.extend(["--stage", "development"])
     try:
         resultat = subprocess.run([*arguments, *options], cwd=racine, stdin=subprocess.DEVNULL,
@@ -36,7 +38,11 @@ def ask(skill, action, *options):
         # Le CLI peut inclure des données du compte dans son diagnostic.
         code = re.search(rb'(?:statusCode"|HTTP|status code)\s*:?\s*([45]\d\d)\b', erreur, re.I)
         resume = " HTTP " + code[1].decode("ascii") if code else ""
-        raise ErreurPC(f"Échec Amazon ({action}).{resume} Vérifiez le profil ASK studio-maison.") from None
+        incident = ErreurPC(f"Échec Amazon ({action}).{resume} Vérifiez le profil ASK studio-maison.")
+        incident.status_code = int(code[1]) if code else None
+        incident.endpoint_manquant = bool(incident.status_code == 400 and b"endpoint" in erreur.lower()
+                                          and re.search(rb"required|missing", erreur, re.I))
+        raise incident from None
     except (OSError, ValueError, subprocess.SubprocessError):
         raise ErreurPC(f"Échec Amazon ({action}). Vérifiez le profil ASK studio-maison.") from None
 
@@ -48,7 +54,7 @@ def manifeste(skill):
     if nom != "Studio Maison" or contenu["apis"]["custom"].get("regions"):
         raise ErreurPC("Seule la skill Studio Maison fr-FR avec un point d’entrée unique est acceptée.")
     etag = reponse["headers"].get("etag")
-    if not etag:
+    if not isinstance(etag, str) or etag.strip() in ("", "*"):
         raise ErreurPC("Impossible de vérifier la version du manifeste Alexa.")
     return contenu, etag
 
@@ -99,7 +105,19 @@ def associer(profil):
     """Seul le simulateur du profil ASK authentifié peut déterminer l’utilisateur associé."""
     skill = profil["skill"]
     contenu, _ = manifeste(skill)
-    origine = contenu["apis"]["custom"]["endpoint"]
+    api = contenu["apis"]["custom"]
+    origine = api.get("endpoint")
+    if creation_locale(skill) and ("endpoint" not in api or (
+            "origine" in profil and profil["origine"] is None
+            and profil.get("temporaire") and profil["temporaire"] == origine)):
+        if set(contenu["apis"]) != {"custom"} or set(contenu["publishingInformation"]["locales"]) != {"fr-FR"}:
+            raise ErreurPC("Vérifiez les langues et les services du brouillon.")
+        # Pas d’ARN tiers. Relier d’abord le tunnel vérifié, puis le compte
+        # du simulateur authentifié. Aucune commande entrante ne peut enrôler un compte.
+        profil["origine"] = None
+        return
+    if not isinstance(origine, dict):
+        raise ErreurPC("Aucune destination initiale vérifiable pour cette skill.")
     if not origine.get("uri", "").endswith(":function:ReflectorTemplateSkill"):
         raise ErreurPC("Le service de démonstration Amazon est absent. Aucun remplacement automatique.")
     _, profil["compte"] = _simuler_ouverture(skill)
@@ -107,16 +125,59 @@ def associer(profil):
     enregistrer_profil(profil)
 
 
+def associer_apres_liaison(profil):
+    """Le manifeste vide d’origine et la preuve locale sont tous deux requis."""
+    skill = profil["skill"]
+    if (profil.get("compte") or "origine" not in profil or profil["origine"] is not None
+            or not creation_locale(skill) or not profil.get("temporaire")):
+        raise ErreurPC("Vérifiez la création et la liaison de la skill sur ce PC.")
+    doc, _ = manifeste(skill)
+    if doc["apis"]["custom"].get("endpoint") != profil["temporaire"]:
+        raise ErreurPC("La destination de la skill a changé pendant la liaison.")
+    ask(skill, "set-skill-enablement", "--full-response")
+    if ask(skill, "get-skill-enablement-status", "--full-response").get("statusCode") not in (200, 204):
+        raise ErreurPC("Activation des tests non confirmée par Amazon.")
+    for _ in range(22):
+        if (dossier_pc() / "arreter").exists():
+            raise ErreurPC("Association interrompue.")
+        try:
+            invocation, compte = _simuler_ouverture(skill)
+        except ErreurPC:
+            invocation = {}
+        requete = invocation.get("invocationRequest", {})
+        if (requete.get("endpoint") == profil["temporaire"]["uri"]
+                and requete.get("body", {}).get("request", {}).get("type") == "LaunchRequest"):
+            doc, _ = manifeste(skill)
+            if doc["apis"]["custom"].get("endpoint") != profil["temporaire"]:
+                raise ErreurPC("La destination Alexa a changé. Vérifiez le foyer.")
+            enregistrer_profil(dict(profil, compte=compte))
+            profil["compte"] = compte
+            return
+        for _ in range(5):
+            if (dossier_pc() / "arreter").exists():
+                raise ErreurPC("Association interrompue.")
+            time.sleep(1)
+    raise ErreurPC("Amazon n’a pas confirmé le compte du foyer et sa destination.")
+
+
 def changer_service(profil, cible):
     """Ne toucher ni aux autres paramètres du manifeste ni à un autre service."""
     skill = profil["skill"]
     contenu, etag = manifeste(skill)
-    actuel = contenu["apis"]["custom"]["endpoint"]
+    api = contenu["apis"]["custom"]
+    actuel = api.get("endpoint")
+    if ("origine" not in profil or (profil["origine"] is None and not creation_locale(skill))
+            or (actuel is None and ("endpoint" in api or profil["origine"] is not None))
+            or (cible is None and profil["origine"] is not None)):
+        raise ErreurPC("Le service initial de cette skill n’est pas vérifiable.")
     if actuel == cible:
         return
     if actuel not in (profil["origine"], profil.get("temporaire")):
         raise ErreurPC("La destination Alexa a changé ailleurs. Aucune modification.")
-    contenu["apis"]["custom"]["endpoint"] = cible
+    if cible is None:
+        api.pop("endpoint", None)
+    else:
+        api["endpoint"] = cible
     # ASK CLI accepte un fichier local. L’URL transitoire ne figure pas dans les arguments.
     fichier = dossier_pc() / "manifeste-session.json"
     try:
@@ -128,7 +189,7 @@ def changer_service(profil, cible):
         fichier.unlink(missing_ok=True)
     for _ in range(5):
         recu, _ = manifeste(skill)
-        if recu["apis"]["custom"]["endpoint"] == cible:
+        if recu["apis"]["custom"].get("endpoint") == cible:
             return
         time.sleep(2)
     raise ErreurPC("Amazon n’a pas confirmé la nouvelle destination de développement.")

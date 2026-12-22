@@ -125,6 +125,10 @@ import pieces_pc, tunnel_pc
 import modele_pieces, groupes_pc, zones_ha
 import commandes_pc, lexique_pc, memoire_pc, options_pc, testeur_vocal, transfert_pc
 import dialogue_pc, interruption_pc, raccourcis_pc
+import preuve_alexa, installation_alexa, foyer_prive, smart_home, scripts_ha, ecoute_ha
+assert not bureau.executer({"action":"diagnostic_alexa"})["autorise"]
+assert not preuve_alexa.creation_locale("amzn1.ask.skill.exemple")
+assert callable(ecoute_ha.surveiller_ha) and callable(smart_home.executer_script)
 assert not dialogue_pc.etat_dialogue({})["conversation"]["enchainer"]
 assert dialogue_pc.etat_dialogue({})["conversation"]["mode"] == "aucun"
 assert callable(interruption_pc.surveiller_interruptions)
@@ -172,6 +176,8 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 assert.equal(process.execPath.toLowerCase(),path.resolve("runtime/node/node.exe").toLowerCase());
 assert.equal(typeof require("./pilote/relais_pc.js").creerServeur, "function");
+assert.equal(typeof WebSocket, "function");
+assert.ok(require("node:fs").existsSync("./pilote/evenements_ha.js"));
 assert.equal(typeof require("ask-sdk-express-adapter").TimestampVerifier, "function");
 console.log("Node",process.version,"- relais et SDK locaux OK.");
 '@
