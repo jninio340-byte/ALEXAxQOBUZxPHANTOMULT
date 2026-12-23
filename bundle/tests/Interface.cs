@@ -152,6 +152,18 @@ namespace StudioMaison
                 ChoisirPiece("Bureau");Envoyer("Pause");
                 if(Plafond()!=4||!services.Zones.SequenceEqual(new[]{"Bureau"}))throw new Exception("Pièce personnalisée absente");
                 ChoisirPiece("Salon");
+                foreach(var cle in new[]{"pc","enceinte-fictive"}){
+                    var entree=new Etat{{"zone","Séjour"},{"nom","Lecteur fictif"},{"cle",cle},{"plafond",100}};
+                    var sortie=new Etat{{"nom","Lecteur fictif"},{"cle",cle},{"maximum",100},{"disponible",true},{"volume",4}};
+                    var ligne=new LignePiece(entree,new List<Etat>{sortie},()=>{},_=>{});
+                    if(ligne.Niveau!=100||!ligne.Valide)throw new Exception("Plafond étendu non affiché");
+                    ligne.MettreAJour(new List<Etat>());
+                    if(ligne.Niveau!=100)throw new Exception("Plafond perdu pendant une indisponibilité");
+                }
+                var ancienPlafond=etat["plafond"];
+                etat["plafond"]=100;
+                if(Plafond()!=100)throw new Exception("La barre de volume limite le plafond du lecteur");
+                etat["plafond"]=ancienPlafond;
                 Cliquer("Plusieurs pièces");ToutSelectionner(true);Envoyer("Pause");
                 if(services.Zones.Length!=3||services.Groupe)throw new Exception("Lecture multi absente");
                 Envoyer("Volume","2");
