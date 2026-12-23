@@ -6,9 +6,9 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const https = require("node:https");
 const { spawn } = require("node:child_process");
-const { once } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 const { createHash } = require("node:crypto");
-const { creerServeur, reduire, fileCommandes } = require("./relais_pc.js");
+const { creerServeur, reduire, fileCommandes, executer } = require("./relais_pc.js");
 
 const skill = "amzn1.ask.skill.exemple";
 const route = "a".repeat(48);
@@ -133,6 +133,121 @@ test("Une réponse perdue ne provoque aucune répétition d’une commande poten
   assert.equal(appels,1);
 });
 
+const confirmation = {version:"1.0",response:{shouldEndSession:true,
+  outputSpeech:{type:"PlainText",text:"Lecture Qobuz demandée."}}};
+
+function simulerPilote(t) {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const enfants = [];
+  function lancer(programme, args, options, fin) {
+    const enfant = {stderr:new EventEmitter(), stdin:new EventEmitter(), killed:false};
+    enfant.stdin.end = () => {};
+    enfant.kill = () => { enfant.killed = true; enfant.finir(new Error("Expiration fictive")); };
+    const expiration = setTimeout(enfant.kill, options.timeout);
+    enfant.finir = erreur => {
+      clearTimeout(expiration);
+      enfant.exitCode = erreur ? 1 : 0;
+      fin(erreur, JSON.stringify(confirmation));
+    };
+    enfants.push(enfant);
+    return enfant;
+  }
+  const envoyer = fileCommandes((demande, repondre) => executer(demande, repondre, lancer));
+  return {envoyer, enfants, commande:reduire(exemple(),skill)};
+}
+
+test("Une lecture rapide garde la réponse finale même si le pilote a signalé l’envoi", async t => {
+  const {envoyer, enfants, commande} = simulerPilote(t);
+  const resultat = envoyer(commande);
+  await Promise.resolve();
+  enfants[0].stderr.emit("data", "STUDIO_LECTURE_1\n");
+  t.mock.timers.tick(4699);
+  enfants[0].finir();
+  assert.deepEqual(await resultat, {statut:200,reponse:confirmation});
+  t.mock.timers.tick(20000);
+  assert.equal(enfants[0].killed,false);
+  assert.deepEqual(await envoyer(commande), {statut:200,reponse:confirmation});
+});
+
+test("Après 4700 ms l’avis garde le dialogue ouvert, les doublons et le verrou jusqu’à la fin", async t => {
+  const {envoyer, enfants, commande} = simulerPilote(t);
+  const autre = {...commande,id:"autre"};
+  const resultat = envoyer(commande);
+  const doublon = envoyer(commande);
+  await Promise.resolve();
+  const enfant = enfants[0];
+  t.mock.timers.tick(3000);
+  enfant.stderr.emit("data", "STUDIO_");
+  enfant.stderr.emit("data", "LECTURE_1\n");
+  t.mock.timers.tick(1700);
+  const avis = await resultat;
+  assert.deepEqual(avis, {statut:200,reponse:{version:"1.0",response:{
+    shouldEndSession:false,outputSpeech:{type:"PlainText",
+      text:"Demande de lecture envoyée. Je n’ai pas encore la confirmation."}
+  }}});
+  assert.deepEqual(await doublon,avis);
+  t.mock.timers.tick(3000);
+  assert.equal(enfant.killed,false);
+  assert.equal((await envoyer(autre)).statut,503);
+  assert.deepEqual(await envoyer(commande),avis);
+  assert.equal((await envoyer({...commande,demande:{}})).statut,400);
+  assert.equal(enfants.length,1);
+  enfant.finir();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await envoyer(commande),avis);
+  const suite = envoyer(autre);
+  await Promise.resolve();
+  assert.equal(enfants.length,2);
+  enfants[1].finir();
+  assert.deepEqual(await suite,{statut:200,reponse:confirmation});
+});
+
+test("Un signal tardif ferme le dialogue immédiatement et le délai total reste de 19 secondes", async t => {
+  const {envoyer, enfants, commande} = simulerPilote(t);
+  const resultat = envoyer(commande);
+  await Promise.resolve();
+  t.mock.timers.tick(6000);
+  const enfant = enfants[0];
+  enfant.stderr.emit("data", "STUDIO_LECTURE_0\n");
+  const avis = await resultat;
+  assert.equal(avis.reponse.response.shouldEndSession,true);
+  assert.equal(avis.reponse.response.reprompt,undefined);
+  assert.match(avis.reponse.response.outputSpeech.text,/Demande de lecture envoyée/);
+  t.mock.timers.tick(12999);
+  assert.equal(enfant.killed,false);
+  t.mock.timers.tick(1);
+  assert.equal(enfant.killed,true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await envoyer(commande),avis);
+  const suite = envoyer({...commande,id:"suivante"});
+  await Promise.resolve();
+  enfants[1].finir();
+  assert.equal((await suite).statut,200);
+});
+
+test("Aucun délai supplémentaire sans ligne exacte du pilote pour une intention", async t => {
+  const {envoyer, enfants, commande} = simulerPilote(t);
+  for (const [id, blocs] of [
+    ["absent",[]], ["partiel",["STUDIO_LECTURE_1"]], ["autre",["STUDIO_LECTURE_2\n"]],
+    ["prefixe",["diagnostic privé\n","STUDIO_LECTURE_1\n"]],
+    ["suffixe",["STUDIO_LECTURE_1\ndiagnostic privé"]],
+    ["retour",["STUDIO_LECTURE_0\r\n"]], ["ouverture",["STUDIO_LECTURE_1\n"]]
+  ]) {
+    const demande = id === "ouverture" ? {...commande.demande,type:"LaunchRequest"} : commande.demande;
+    const resultat = envoyer({...commande,id,demande});
+    await Promise.resolve();
+    const enfant = enfants.at(-1);
+    for (const bloc of blocs) enfant.stderr.emit("data",bloc);
+    t.mock.timers.tick(6699);
+    assert.equal(enfant.killed,false,id);
+    t.mock.timers.tick(1);
+    assert.equal(enfant.killed,true,id);
+    const reponse = await resultat;
+    assert.match(reponse.reponse.response.outputSpeech.text,/Pas de confirmation/,id);
+    assert.doesNotMatch(JSON.stringify(reponse),/privé/);
+  }
+});
+
 function requete(port, options = {}) {
   const {url=chemin, methode="POST", corps=JSON.stringify(exemple()), entetes={}} = options;
   return new Promise((resolve,reject) => {
@@ -172,7 +287,11 @@ test("Le serveur réel rejette les requêtes non vérifiées et ne dessert aucun
   for (const [statut,options] of [
     [404,{url:"/"}], [404,{url:chemin+"?test"}], [405,{methode:"GET",corps:""}],
     [415,{entetes:{"Content-Type":"text/plain"}}], [415,{entetes:{"Content-Encoding":"gzip"}}],
-    [413,{corps:"x".repeat(65537)}], [400,{corps:"{"}], [400,{corps:Buffer.from([255])}],
+    // Vérifier le rejet sur l'en-tête avant d'envoyer les données. Sous Windows,
+    // écrire 65 537 octets pendant la fermeture peut réinitialiser la connexion.
+    [413,{entetes:{"Content-Length":"65537"}, corps:""}],
+    [413,{entetes:{"Transfer-Encoding":"chunked"}, corps:"x".repeat(65537)}],
+    [400,{corps:"{"}], [400,{corps:Buffer.from([255])}],
     [400,{}], [400,{entetes:{SignatureCertChainUrl:"https://example.invalid/echo.api/fictif.pem",
                           "Signature-256":"fictif"}}]
   ]) {

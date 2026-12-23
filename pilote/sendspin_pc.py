@@ -137,7 +137,17 @@ def associer_lecteur(profil, sortie, rattacher):
             lecteur = _player(service, identite["client"])
             if (lecteur["player_id"] == identite["lecteur"] and lecteur.get("available")
                     and not lecteur.get("needs_setup") and int(statut["player_volume"]) <= 5):
-                enregistrer_profil(dict(profil, natif=identite))
+                nouveau = dict(profil, natif=identite)
+                sorties = profil.get("sorties_100")
+                if profil.get("natif") != identite and isinstance(sorties, list) and "pc" in sorties:
+                    # La clé « pc » seule n'identifie pas une nouvelle sortie audio.
+                    nouveau["sorties_100"] = [cle for cle in sorties if cle != "pc"]
+                    if "pieces" in profil:
+                        nouveau["pieces"] = {
+                            z: dict(p, plafond=min(5, p["plafond"])) if p["cle"] == "pc" else p
+                            for z, p in profil["pieces"].items()
+                        }
+                enregistrer_profil(nouveau)
                 return
         except ErreurPC:
             continue

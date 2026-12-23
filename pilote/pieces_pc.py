@@ -117,6 +117,7 @@ def _fiche_pc(profil, joueurs):
                  raison="", volume=-1)
     try:
         natif = _pc(profil)
+        fiche["maximum"] = _maximum(profil, "pc")
         joueur = next((p for p in joueurs if p.get("player_id") == natif["lecteur"]), None)
         if not joueur or not joueur.get("available"):
             # Le processus Sendspin s’arrête avec le relais. On doit pouvoir modifier
@@ -129,6 +130,21 @@ def _fiche_pc(profil, joueurs):
     except (Refus, ErreurPC) as exc:
         fiche["raison"] = str(exc)
     return fiche
+
+
+def _maximum(profil, cle):
+    # Les clés autorisées viennent du profil local, jamais d'une commande.
+    # Les lecteurs réseau sont identifiés par serveur et matériel, le PC par son appairage.
+    sorties = profil.get("sorties_100")
+    if (isinstance(sorties, list) and cle in sorties
+            and all(isinstance(c, str) and re.fullmatch("pc|[0-9a-f]{64}", c) for c in sorties)
+            and len(set(sorties)) == len(sorties)):
+        if cle == "pc":
+            _pc(profil)
+        return 100
+    if cle == "pc":
+        return 5
+    return 20 if profil.get("sortie_20") == cle else 15
 
 
 def _catalogue(service, profil):
@@ -154,11 +170,11 @@ def _catalogue(service, profil):
         appareils[cle] = joueur
         fiches.append(dict(cle=cle, nom=nom.strip()[:100] if _valide(nom) else "Enceinte réseau",
                            protocole=_RESEAU[domaine], disponible=not raison, raison=raison,
-                           maximum=15, volume=_volume(joueur)))
+                           maximum=_maximum(profil, cle), volume=_volume(joueur)))
     return fiches, appareils
 
 
-def _valider(choix):
+def _valider(choix, profil):
     if not isinstance(choix, list):
         raise Refus("Vérifiez les pièces du foyer.")
     pieces = {}
@@ -176,7 +192,7 @@ def _valider(choix):
             raise Refus("Sélectionnez une enceinte détectée dans ce foyer.")
         if cle in cles:
             raise Refus("Choisissez des lecteurs différents pour chaque pièce.")
-        maximum = 5 if cle == "pc" else 15
+        maximum = _maximum(profil, cle)
         if type(plafond) is not int or not 1 <= plafond <= maximum:
             raise Refus(f"Choisissez un plafond de 1 à {maximum} pour cent.")
         pieces[zone] = dict(cle=cle, plafond=plafond)
@@ -193,7 +209,7 @@ def _affectations(profil):
     pieces = profil["pieces"]
     if not isinstance(pieces, dict) or not all(isinstance(p, dict) and "plafond" in p for p in pieces.values()):
         raise Refus("Vérifiez les pièces du foyer.")
-    if _valider([dict(p, zone=z) for z, p in pieces.items()]).keys() != pieces.keys():
+    if _valider([dict(p, zone=z) for z, p in pieces.items()], profil).keys() != pieces.keys():
         raise Refus("Vérifiez les noms enregistrés dans Pièces.")
     lecteurs = set()
     for piece in pieces.values():
@@ -219,7 +235,7 @@ def inventaire(service, profil):
 
 def configurer_pieces(service, profil, pieces):
     """Recalculer les clés sur le serveur associé. Aucune valeur technique ne vient de l’UI."""
-    resultat = _valider(pieces)
+    resultat = _valider(pieces, profil)
     if not resultat:
         # La suppression de la dernière pièce ne doit pas réactiver le salon historique.
         return dict(profil, pieces={})
@@ -383,5 +399,5 @@ def commande_pieces(service, profil, intention, zones, selection=None):
             return _destination(service, profil, piece, lecteur)
 
         lieu = _LIEU.get(zone, f"dans la pièce {zone}")
-        cibles.append(Cible(zone, lecteur, piece["plafond"], lire, lieu))
+        cibles.append(Cible(zone, lecteur, piece["plafond"], lire, lieu, _maximum(profil, piece["cle"])))
     return commande_lecteurs(service, profil["qobuz"], intention, cibles, selection)

@@ -72,7 +72,7 @@ class Raccourcis(unittest.TestCase):
         preuve = deepcopy(self.profil["modele_alexa"])
         self.assertEqual(self.synchroniser(zones), [])
         self.assertEqual(self.profil["modele_alexa"], preuve)
-        self.assertEqual(testeur.preparer(self.profil)["total"], 19)
+        self.assertEqual(testeur.preparer(self.profil)["total"], 21)
 
     def test_stocker_uniquement_des_commandes_verifiables(self):
         valide = alias("  L’ambiance   Jazz  ", valeur="  concert de test  ")
@@ -103,6 +103,19 @@ class Raccourcis(unittest.TestCase):
                 self.enregistrer(alias(phrase))
         with self.assertRaises(Refus):
             self.enregistrer(alias("Air d’été"), alias("air d ete", zone="Cuisine"))
+        self.ask.assert_not_called()
+
+    def test_choix_de_piece_reserve_seulement_les_formulations_du_foyer(self):
+        zones = ["Salon", "Bureau", "Séjour", "Chambre 2"]
+        for phrase in ("bureau", "au bureau", "dans le bureau", "pour bureau", "sejour", "chambre deux"):
+            with self.subTest(phrase=phrase), self.assertRaisesRegex(Refus, "correspond déjà"):
+                generer(zones, [alias(phrase)])
+        with self.assertRaises(Refus):
+            self.enregistrer(alias("salon"))
+        libres = [alias("ambiance bureau"), alias("pour le réveil"), alias("jazz")]
+        intentions = generer(zones, libres)["interactionModel"]["languageModel"]["intents"]
+        self.assertEqual({i["name"] for i in intentions if i["name"].startswith("Raccourci")},
+                         {nom_intention(r) for r in libres})
         self.ask.assert_not_called()
 
     def test_publication_limitee_et_identite_opaque_stable(self):
@@ -184,7 +197,7 @@ class Raccourcis(unittest.TestCase):
         self.enregistrer(a, b)
         self.synchroniser()
         plan = testeur.preparer(self.profil)
-        self.assertEqual(plan["total"], 20, plan)
+        self.assertEqual(plan["total"], 21, plan)
         for index, raccourci in enumerate(sorted([a, b], key=nom_intention), start=18):
             nom = nom_intention(raccourci)
             for observe, classe in (("AMAZON.FallbackIntent", "refus"), ("PauseSalon", "confusion"),
@@ -195,6 +208,11 @@ class Raccourcis(unittest.TestCase):
                 self.assertEqual(resultat["phrase"], raccourci["phrase"])
                 self.analyse.assert_called_with(SKILL, "profile-nlu", "--locale", "fr-FR", "--utterance",
                                                  raccourci["phrase"], "--full-response")
+        self.analyse.return_value = dict(statusCode=200, body={"selectedIntent": {
+            "name": "ChoisirPiece", "slots": {"zone": {"value": "salon"}}}})
+        fin = testeur.tester(self.profil, plan["version"], 20)
+        self.assertTrue(fin["conforme"], fin)
+        self.assertEqual(fin["phrase"], "salon")
         self.enregistrer()
         self.assertFalse(testeur.tester(self.profil, plan["version"], 18)["ok"])
         self.assertFalse(testeur.preparer(self.profil)["ok"])

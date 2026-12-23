@@ -83,10 +83,17 @@ def _verifier_phrases(langue, raccourcis):
     cles = {_cle(r["phrase"]) for r in raccourcis}
     if len(cles) != len(raccourcis):
         raise Refus("Deux raccourcis ont la même phrase. Distinguez-les avant de continuer.")
+    pieces = [v["name"]["value"] for t in langue.get("types", []) if t["name"] == "STUDIO_PIECE"
+              for v in t["values"]]
     for intention in langue["intents"]:
         for texte in intention.get("samples", []):
             modele = _cle(texte)
-            if "{" in modele:
+            if intention["name"] == "ChoisirPiece":
+                # « {zone} » seul réserve uniquement les noms prononcés des pièces
+                # retenues. Un champ libre ici interdirait tous les raccourcis.
+                if not any(_cle(texte.replace("{zone}", nom)) in cles for nom in pieces):
+                    continue
+            elif "{" in modele:
                 # Un champ de recherche peut contenir plusieurs mots. Ne pas
                 # détourner « joue … » ou « mets … » au profit d’un raccourci.
                 segments = re.split(r"\{[a-z]+\}", modele)

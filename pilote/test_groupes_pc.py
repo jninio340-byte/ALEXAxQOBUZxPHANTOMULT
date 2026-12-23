@@ -74,6 +74,21 @@ class Groupe(unittest.TestCase):
                                              media=morceau()["uri"], option="replace")])
         self.verifier_pc.assert_not_called()
 
+    def test_plafond_etendu_du_groupe_preserve_la_limite_de_chaque_membre(self):
+        premier = self.profil["pieces"][ZONES[0]]
+        self.profil["sorties_100"] = [premier["cle"]]
+        premier["plafond"] = 100
+        self.liste[1]["volume_level"] = 100
+        self.assertEqual(etat_groupe(self.s, self.profil, ZONES)["plafond"], 100)
+        self.assertIn("file commune", self.envoyer())
+        self.ecritures.clear()
+        self.liste[2]["volume_level"] = 10  # Au-dessus du plafond individuel de 9.
+        with self.assertRaises(Refus):
+            self.envoyer()
+        self.assertFalse(self.ecritures)
+        self.envoyer("PauseSalon")
+        self.assertEqual(self.ecritures, [call("player_queues/pause", queue_id=GID)])
+
     def test_selection_du_foyer_stricte(self):
         for zones in ([], ["Séjour"], None, "Séjour", ["Séjour", "Séjour"], ["Salon", "Terrasse"],
                       ["Séjour", DEUX["player_id"]], ["Séjour", {}]):

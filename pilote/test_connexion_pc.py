@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
 import connexion_pc as pc
@@ -81,6 +81,70 @@ class TestTransportPC(unittest.TestCase):
         with self.assertRaises(pc.ErreurPC):
             pc.MusicAssistant(IP, JETON, delai=0)("players/all")
         self.http.assert_not_called()
+
+    def test_seule_la_reponse_apres_envoi_peut_depasser_six_secondes(self):
+        ordre = []
+        self.connexion.request.side_effect = lambda *a: ordre.append("post")
+        self.connexion.getresponse.side_effect = lambda: ordre.append("attente") or self.reponse
+        api = pc.MusicAssistant(IP, JETON, lecture_envoyee=lambda: ordre.append("signal"))
+        api("music/search")
+        api("player_queues/play_media", option="add")
+        api("player_queues/pause")
+        self.connexion.sock.settimeout.assert_not_called()
+        self.assertNotIn("signal", ordre)
+        ordre.clear()
+        with patch.object(pc, "dossier_pc", side_effect=AssertionError("Diagnostic inutile")):
+            api("player_queues/play_media", option="replace")
+        self.assertEqual(ordre, ["post", "signal", "attente"])
+        self.assertLessEqual(self.http.call_args.kwargs["timeout"], 6)
+        self.assertGreater(self.connexion.sock.settimeout.call_args.args[0], 6)
+        self.assertLessEqual(self.connexion.sock.settimeout.call_args.args[0], 16)
+
+    def test_echec_avant_envoi_sans_signal_ni_repetition(self):
+        signal = Mock()
+        self.connexion.request.side_effect = TimeoutError(JETON)
+        with patch.object(pc, "dossier_pc", side_effect=PermissionError), self.assertRaisesRegex(
+                pc.ErreurPC, "tarde à répondre"):
+            pc.MusicAssistant(IP, JETON, lecture_envoyee=signal)("player_queues/play_media", option="replace")
+        signal.assert_not_called()
+        self.connexion.request.assert_called_once()
+        self.connexion.getresponse.assert_not_called()
+        self.connexion.close.assert_called_once()
+
+    def test_erreurs_distinctes_et_diagnostic_minimal_sur_une_seule_demande(self):
+        signal = Mock()
+        with TemporaryDirectory() as d, patch.object(pc, "dossier_pc", return_value=Path(d)):
+            for commande, erreur, texte, bilan, fois in (
+                    ("music/search", TimeoutError(JETON), "recherche Qobuz", "delai", 0),
+                    ("player_queues/play_media", TimeoutError(JETON), "pas encore confirmée", "delai", 1),
+                    ("player_queues/play_media", HTTPException(JETON), "après envoi", "connexion", 1),
+                    ("player_queues/play_media", ValueError(JETON), "illisible", "reponse_invalide", 1)):
+                self.connexion.reset_mock()
+                signal.reset_mock()
+                self.connexion.getresponse.side_effect = erreur
+                api = pc.MusicAssistant(IP, JETON, lecture_envoyee=signal)
+                with self.assertRaisesRegex(pc.ErreurPC, texte) as exc:
+                    api(commande, media="non-public", queue_id="chambre-fictive", option="replace")
+                self.assertNotIn(JETON, str(exc.exception))
+                self.assertEqual(signal.call_count, fois)
+                self.connexion.request.assert_called_once()
+                self.assertEqual(len(list(Path(d).iterdir())), 1)
+                trace = json.loads((Path(d) / "delai-lecture.json").read_text())
+                self.assertIsInstance(trace.pop("duree_ms"), int)
+                self.assertEqual(trace, dict(operation="lecture" if fois else "recherche",
+                                              bilan=bilan, etape="attente"))
+
+    def test_lecture_lente_confirmee_un_seul_envoi(self):
+        with TemporaryDirectory() as d, patch.object(pc, "dossier_pc", return_value=Path(d)), \
+                patch.object(pc.time, "monotonic", side_effect=[0, 1, 1.1, 9]):
+            signal = Mock()
+            api = pc.MusicAssistant(IP, JETON, lecture_envoyee=signal)
+            api("player_queues/play_media", option="replace")
+            signal.assert_called_once_with()
+            self.connexion.request.assert_called_once()
+            trace = json.loads((Path(d) / "delai-lecture.json").read_text())
+            self.assertEqual(trace["duree_ms"], 8000)
+            self.assertEqual(trace["bilan"], "ok")
 
 
 class TestAutorisationPC(unittest.TestCase):

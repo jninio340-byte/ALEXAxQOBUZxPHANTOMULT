@@ -56,19 +56,52 @@ function reduire(enveloppe, skill) {
   return {id: req.requestId, date, demande};
 }
 
-function executer(demande) {
+function executer(demande, repondre, lancer = execFile) {
   return new Promise((resolve, reject) => {
-    const enfant = execFile(process.env.STUDIO_PYTHON, ["-B", process.env.STUDIO_SCRIPT, "--requete"],
-      {encoding: "utf8", windowsHide: true, timeout: 6700, maxBuffer: 32768, shell: false},
+    let signal = "", attente = false, interrompu = false;
+    const enfant = lancer(process.env.STUDIO_PYTHON, ["-B", process.env.STUDIO_SCRIPT, "--requete"],
+      {encoding: "utf8", windowsHide: true, timeout: 19000, maxBuffer: 32768, shell: false},
       (erreur, sortie) => {
+        clearTimeout(preavis);
+        clearTimeout(limite);
         if (erreur) return reject(erreur);
+        if (interrompu) return reject(new Error("Commande interrompue"));
         try {
           const valeur = JSON.parse(sortie);
           if (valeur?.version !== "1.0" || !valeur.response) throw new Error("Réponse invalide");
           resolve(valeur);
         } catch (e) { reject(e); }
       });
-    enfant.stdin.on("error", reject);
+    function interrompre() {
+      // Attendre le rappel de fin du processus avant de libérer la file.
+      interrompu = true;
+      enfant.kill("SIGKILL");
+    }
+    function lectureEnvoyee() {
+      return signal === "STUDIO_LECTURE_1\n" || signal === "STUDIO_LECTURE_0\n";
+    }
+    function prevenir() {
+      if (!attente || !lectureEnvoyee() || interrompu || enfant.killed ||
+          enfant.exitCode != null || enfant.signalCode != null) return;
+      repondre({version: "1.0", response: {
+        shouldEndSession: signal === "STUDIO_LECTURE_0\n",
+        outputSpeech: {type: "PlainText", text: "Demande de lecture envoyée. Je n’ai pas encore la confirmation."}
+      }});
+    }
+    const preavis = setTimeout(() => { attente = true; prevenir(); }, 4700);
+    const limite = setTimeout(() => { if (!lectureEnvoyee()) interrompre(); }, 6700);
+    // Une seule ligne ASCII exacte, même si le tube la fournit en plusieurs blocs.
+    // Les diagnostics et le contenu de la demande ne peuvent pas servir de signal.
+    enfant.stderr.on("data", bloc => {
+      if (demande.type !== "IntentRequest" || signal === null || interrompu) return;
+      signal += bloc;
+      if (!"STUDIO_LECTURE_1\n".startsWith(signal) && !"STUDIO_LECTURE_0\n".startsWith(signal)) {
+        signal = null;
+        return;
+      }
+      prevenir();
+    });
+    enfant.stdin.on("error", interrompre);
     enfant.stdin.end(JSON.stringify(demande));
   });
 }
@@ -92,13 +125,18 @@ function fileCommandes(execution) {
     if (occupe || vues.size >= 512) return {statut: 503};
     occupe = true;
     const entree = {signature, expiration: maintenant + 2 * TOLERANCE};
-    entree.resultat = Promise.resolve().then(() => execution(demande))
-      .then(reponse => ({statut: 200, reponse}))
-      .catch(() => ({statut: 200, reponse: {version: "1.0", response: {
-        shouldEndSession: true, outputSpeech: {type: "PlainText",
-          text: "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter."}
-      }}}))
-      .finally(() => { occupe = false; entree.terminee = true; });
+    // Une seule réponse, conservée aussi pour les doublons. Le processus peut
+    // continuer après l'avis d'attente et reste alors le seul à pouvoir agir.
+    entree.resultat = new Promise(resolve => {
+      const repondre = reponse => resolve({statut: 200, reponse});
+      Promise.resolve().then(() => execution(demande, repondre))
+        .catch(() => ({version: "1.0", response: {
+          shouldEndSession: true, outputSpeech: {type: "PlainText",
+            text: "Pas de confirmation du PC. Vérifiez le lecteur avant de répéter."}
+        }}))
+        .finally(() => { occupe = false; entree.terminee = true; })
+        .then(repondre);
+    });
     vues.set(id, entree);
     return entree.resultat;
   };
@@ -165,4 +203,4 @@ if (require.main === module) {
   } catch { process.exitCode = 1; }
 }
 
-module.exports = {creerServeur, reduire, fileCommandes};
+module.exports = {creerServeur, reduire, fileCommandes, executer};

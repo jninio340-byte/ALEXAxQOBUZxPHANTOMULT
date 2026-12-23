@@ -20,6 +20,7 @@ class Cible:
     plafond: int
     lire: Callable[[], dict]
     lieu: str
+    maximum: int = 15
 
 
 def _valeur(intention, nom):
@@ -31,12 +32,27 @@ def _valeur(intention, nom):
     return valeur.strip()
 
 
+def _sortie_pc(etat, client_natif):
+    actif = etat.get("active_output_protocol")
+    if actif in (None, "native"):
+        return True
+    # MA 2.11 peut indiquer l'UUID Sendspin pendant la lecture et la pause.
+    # N'accepter alors que l'unique sortie du client déjà appairé.
+    sorties = etat.get("output_protocols")
+    return (isinstance(client_natif, str) and bool(client_natif.strip())
+            and actif == client_natif and etat.get("volume_control") in (client_natif, "native")
+            and isinstance(sorties, list) and len(sorties) == 1 and isinstance(sorties[0], dict)
+            and sorties[0].get("output_protocol_id") == client_natif
+            and sorties[0].get("protocol_domain") == "sendspin"
+            and sorties[0].get("available") is True)
+
+
 def verifier_destination(etat, lecteur_id, client_natif=None):
     """Vérifier l’identité et le routage, même pour la simple consultation du lecteur."""
     if (not isinstance(etat, dict) or etat.get("player_id") != lecteur_id
             or etat.get("provider") != "sendspin" or etat.get("type") != "player"
             or not isinstance(etat.get("device_info"), dict)
-            or etat.get("active_output_protocol") not in (None, "native")
+            or not _sortie_pc(etat, client_natif)
             or etat.get("available") is not True or etat.get("enabled", True) is not True
             or etat.get("needs_setup")):
         raise Refus("Le lecteur du PC est indisponible.")
@@ -148,9 +164,9 @@ def commande_pc(appel, lecteur_id, qobuz_id, intention, plafond=5, *, client_nat
                             lire=lire, lieu="sur le PC", selection=selection)
 
 
-def commande_lecteur(appel, lecteur_id, qobuz_id, intention, plafond, *, lire, lieu, selection):
+def commande_lecteur(appel, lecteur_id, qobuz_id, intention, plafond, *, lire, lieu, selection, maximum=15):
     """Une seule file MA, dont l'identité est vérifiée par lire()."""
-    cible = Cible(lieu, lecteur_id, plafond, lire, lieu)
+    cible = Cible(lieu, lecteur_id, plafond, lire, lieu, maximum)
     return commande_lecteurs(appel, qobuz_id, intention, [cible], selection)
 
 
@@ -210,7 +226,8 @@ def commande_lecteurs(appel, qobuz_id, intention, cibles, selection=None):
     action = NAMES[nom][0]
     if (not cibles or not isinstance(qobuz_id, str) or not re.fullmatch(r"qobuz--[a-zA-Z0-9_-]+", qobuz_id)
             or any(not isinstance(c.lecteur, str) or not c.lecteur.strip() or not c.lecteur.isprintable()
-                   or type(c.plafond) is not int or not 1 <= c.plafond <= 15 for c in cibles)
+                   or type(c.maximum) is not int or c.maximum not in (5, 15, 20, 100)
+                   or type(c.plafond) is not int or not 1 <= c.plafond <= c.maximum for c in cibles)
             or len({c.lecteur for c in cibles}) != len(cibles)):
         raise Refus("Vérifiez le lecteur, la source Qobuz et le plafond choisi.")
     if action in VOLUME and len(cibles) != 1:

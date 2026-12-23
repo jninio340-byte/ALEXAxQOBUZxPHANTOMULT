@@ -60,6 +60,17 @@ class TestSendspinPC(unittest.TestCase):
             call("config/flows/submit", flow_id="flux-fictif", values={"pairing_pin": "012345"})])
         self.sauver.assert_called_once_with(dict(PROFIL, natif=NATIF))
 
+    def test_autorisation_100_limitee_a_la_sortie_associee(self):
+        self.service.return_value = [LECTEUR]
+        for ancienne, maximum in ((NATIF, 100), (dict(NATIF, sortie="Autre"), 5)):
+            profil = dict(PROFIL, natif=ancienne, sorties_100=["pc", "a"*64],
+                          pieces={"Bureau": dict(cle="pc", plafond=100)})
+            audio.associer_lecteur(profil, NATIF["sortie"], Mock())
+            garde = self.sauver.call_args.args[0]
+            self.assertEqual(garde["pieces"]["Bureau"]["plafond"], maximum)
+            self.assertEqual("pc" in garde["sorties_100"], maximum == 100)
+            self.assertIn("a"*64, garde["sorties_100"])
+
     def test_aucun_code_transmis_a_un_autre_client_ou_serveur(self):
         attente = dict(STATUT, trust="unpaired", paired_servers="0",
                        pairing_code="123456", pairing_server_id=NATIF["serveur"])

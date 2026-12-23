@@ -14,6 +14,9 @@ from pieces_pc import resume_pieces
 
 _ERREURS = (Refus, ErreurPC, OSError, TypeError, KeyError, ValueError, AttributeError)
 _DUREE = 90
+_DUREE_PIECE = 45
+_MAX_ATTENTES = 16
+_CATEGORIES = (None, "Titre", "Artiste", "Album", "Playlist")
 _APPAREIL = re.compile("[a-f0-9]{64}")
 _CHANGE = "Le foyer ou ses pièces ont changé. Actualisez le tableau de bord."
 
@@ -101,6 +104,63 @@ def _sorties(profil):
 
 def _valide(profil, echo, actives):
     return echo["zone"] in actives and _identite(profil, echo["zone"]) == echo["identite"]
+
+
+def _cle_tour(profil, session, appareil):
+    if (not profil.get("compte") or not isinstance(session, str) or not _APPAREIL.fullmatch(session)
+            or appareil is not None and (not isinstance(appareil, str) or not _APPAREIL.fullmatch(appareil))):
+        raise Refus("Vérifiez la session Alexa et l’appareil.")
+    # Le simulateur sans identifiant d’Echo garde sa propre entrée, jamais un joker.
+    return _empreinte(session, appareil)
+
+
+def _attentes_piece(etat, maintenant):
+    attentes = etat.get("attentes_piece", {})
+    for cle, choix in list(attentes.items()):
+        debut = choix.get("debut") if isinstance(choix, dict) else None
+        if type(debut) not in (int, float) or not 0 <= maintenant - debut < _DUREE_PIECE:
+            del attentes[cle]
+    return attentes
+
+
+def _preuve_piece(profil, zone, categorie):
+    if (categorie not in _CATEGORIES or not isinstance(profil.get("modele_alexa"), dict)
+            or not isinstance(zone, str) or zone not in zones_actives(profil)):
+        raise Refus("Précisez une pièce synchronisée et le type de musique souhaité.")
+    return _empreinte(_identite(profil, zone), categorie, profil["modele_alexa"], profil["zones_alexa"])
+
+
+def retenir_piece(profil, session, appareil, zone, categorie=None):
+    """Conserver uniquement la pièce et le type de recherche pour la prochaine réponse."""
+    cle = _cle_tour(profil, session, appareil)
+    preuve = _preuve_piece(profil, zone, categorie)
+    with _modifier(profil) as etat:
+        maintenant = time.time()
+        attentes = _attentes_piece(etat, maintenant)
+        attentes.pop(cle, None)
+        while len(attentes) >= _MAX_ATTENTES:
+            del attentes[next(iter(attentes))]
+        attentes[cle] = dict(debut=maintenant, zone=zone, categorie=categorie, preuve=preuve)
+        etat["attentes_piece"] = attentes
+    return True
+
+
+def prendre_piece(profil, session, appareil):
+    """Consommer le choix sous verrou avant toute validation ou action sur le lecteur."""
+    cle = _cle_tour(profil, session, appareil)
+    if not (dossier_pc() / "dialogue.dpapi").is_file():
+        return None
+    with _modifier(profil) as etat:
+        attentes = _attentes_piece(etat, time.time())
+        choix = attentes.pop(cle, None)
+        if not attentes:
+            etat.pop("attentes_piece", None)
+    if choix is None:
+        return None
+    zone, categorie = choix.get("zone"), choix.get("categorie")
+    if "categorie" not in choix or choix.get("preuve") != _preuve_piece(profil, zone, categorie):
+        raise Refus(_CHANGE)
+    return zone, categorie
 
 
 def _preferences(profil, etat):

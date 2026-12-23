@@ -80,7 +80,7 @@ class TestCampagne(unittest.TestCase):
     def test_serie_complete_avec_controles_locaux_et_version_distante(self):
         avant = deepcopy(self.profil)
         total = self.preparer()
-        self.assertEqual(total, 20)
+        self.assertEqual(total, 23)
         self.ask.assert_not_called()
         phrases = set()
         for i, cas in enumerate(testeur._cas(self.profil["zones_alexa"])):
@@ -97,16 +97,27 @@ class TestCampagne(unittest.TestCase):
         self.assertTrue({"coupe le son au salon", "stop au salon", "mets en pause dans le salon",
                          "baisse le son dans le salon", "plus fort au salon", "moins fort au salon",
                          "joue get lucky au salon", "mets du daft punk au salon",
-                         "joue dans la chambre deux le titre get lucky"} <= phrases)
+                         "joue dans la chambre deux le titre get lucky", "salon", "cuisine", "chambre deux"} <= phrases)
         self.assertEqual((self.manifeste.call_count, self.distant.call_count, self.statut.call_count), (2, 2, 2))
         self.assertEqual(avant, self.profil)
 
     def test_premiere_piece_personnalisee_et_limite_du_modele(self):
         self.ouvrir(["Terrasse"])
-        self.assertEqual(self.preparer(), 18)
+        self.assertEqual(self.preparer(), 19)
         self.assertEqual(testeur._cas(["Terrasse"])[0].phrase, "coupe le son sur la terrasse")
         self.ouvrir([f"Chambre {i+1}" for i in range(voix.MAX_PIECES_ALEXA)])
-        self.assertEqual(self.preparer(), 17 + voix.MAX_PIECES_ALEXA)
+        self.assertEqual(self.preparer(), 17 + 2 * voix.MAX_PIECES_ALEXA)
+
+    def test_piece_seule_verifie_le_nom_prononce_et_la_destination(self):
+        self.ouvrir(["Bureau", "Chambre 2"])
+        total = self.preparer()
+        for nom, classe in (("chambre deux", "conforme"), ("bureau", "confusion"), ("inconnue", "refus")):
+            with self.subTest(nom=nom):
+                choix = dict(name="ChoisirPiece", slots={"zone": {"value": nom}})
+                resultat = self._tester(total - 1, selectedIntent=choix)
+                self.assertEqual(resultat["phrase"], "chambre deux")
+                self.assertEqual(resultat["classe"], classe)
+                self.assertEqual(resultat["attendu"], "Choix de la pièce · Chambre 2")
 
     def test_confusions_action_piece_parametre_et_refus(self):
         self.preparer()

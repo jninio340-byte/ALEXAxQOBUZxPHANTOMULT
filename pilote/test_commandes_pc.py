@@ -107,6 +107,44 @@ class Commandes(unittest.TestCase):
         self.assertEqual([a["media"] for _, a in self.ordres], [self.pistes[0]["uri"], morceau("artist")["uri"]])
         self.assertEqual([a["queue_id"] for _, a in self.ordres], IDS[::-1])
 
+    def test_demande_libre_une_recherche_par_genre_et_deux_controles_du_lecteur(self):
+        titre = self.pistes[0]["uri"]
+        for texte, genres, uri in (("get lucky", ["track"], titre),
+                                    ("daft punk", ["track", "artist"], morceau("artist")["uri"]),
+                                    ("sans correspondance exacte", ["track", "artist"], titre)):
+            with self.subTest(texte=texte):
+                self.service.reset_mock()
+                cmd.executer_voix(self.service, self.profil, dict(action="Musique", zone="Séjour", valeur=texte))
+                recherches = [call("music/search", search_query=texte, media_types=[genre],
+                                   providers=[self.profil["qobuz"]], limit=8) for genre in genres]
+                lire = call("players/get", player_id=IDS[0])
+                jouer = call("player_queues/play_media", queue_id=IDS[0], media=uri, option="replace")
+                self.assertEqual(self.service.call_args_list, recherches + [lire, lire, jouer])
+
+    def test_deux_demandes_libres_identiques_relisent_le_catalogue(self):
+        demande = dict(action="Musique", zone="Séjour", valeur="get lucky")
+        for numero in (1, 2):
+            self.pistes = [dict(piste(numero), name="Get Lucky")]
+            cmd.executer_voix(self.service, self.profil, demande)
+        recherches = [c for c in self.service.call_args_list if c.args[0] == "music/search"]
+        self.assertEqual(len(recherches), 2)
+        self.assertEqual([args["media"] for _, args in self.ordres], [piste(1)["uri"], piste(2)["uri"]])
+
+    def test_sans_correspondance_le_repli_exclut_les_uri_invalides_et_le_sixieme_titre(self):
+        self.pistes = [dict(piste(i), uri="https://example.invalid/son") for i in range(1, 6)] + [piste(6)]
+        with self.assertRaises(Refus):
+            cmd.executer_voix(self.service, self.profil, dict(action="Musique", zone="Séjour", valeur="essai"))
+        recherches = [c.kwargs["media_types"] for c in self.service.call_args_list if c.args[0] == "music/search"]
+        self.assertEqual(recherches, [["track"], ["artist"]])
+        self.assertFalse(self.ordres)
+
+    def test_demande_libre_refuse_le_changement_de_volume_au_second_controle(self):
+        self.service.side_effect = [{"tracks": self.pistes}, UN, dict(UN, volume_level=99)]
+        with self.assertRaises(Refus):
+            cmd.executer_voix(self.service, self.profil, dict(action="Musique", zone="Séjour", valeur="get lucky"))
+        self.assertEqual(self.service.call_args_list[1:], [call("players/get", player_id=IDS[0])] * 2)
+        self.memoire.assert_not_called()
+
     def test_transfert_et_minuterie_lies_au_nom_de_piece(self):
         with patch.object(cmd, "transferer", return_value="OK") as transfert:
             self.voix("TransfererPiece", zone="séjour", destination="terrasse")

@@ -44,6 +44,25 @@ class TestDemarragePC(unittest.TestCase):
         self.ouvrir.assert_called_once()
         self.attente.assert_not_called()
 
+    def test_dns_temporaire_lent_puis_rejet_confirme(self):
+        url = "https://exemple.trycloudflare.com/alexa/fictif"
+        self.ouvrir.side_effect = ([URLError(pc.socket.gaierror())] * 55
+                                   + [HTTPError(url, 400, "Refus", {}, None)])
+        pc.verifier_route(url)
+        self.assertEqual(self.ouvrir.call_count, 56)
+        self.assertEqual(self.attente.call_count, 55)
+
+    def test_attente_bornee_et_limitee_au_dns_temporaire(self):
+        for domaine, erreur, essais in (("exemple.trycloudflare.com", pc.socket.gaierror(), 150),
+                                         ("exemple.trycloudflare.com", TimeoutError(), 45),
+                                         ("exemple.invalid", pc.socket.gaierror(), 45)):
+            with self.subTest(domaine=domaine, erreur=erreur):
+                self.ouvrir.reset_mock()
+                self.ouvrir.side_effect = URLError(erreur)
+                with self.assertRaises(pc.ErreurPC):
+                    pc.verifier_route("https://" + domaine + "/alexa/fictif")
+                self.assertEqual(self.ouvrir.call_count, essais)
+
 
 class TestDialoguePC(unittest.TestCase):
     def setUp(self):
@@ -55,6 +74,42 @@ class TestDialoguePC(unittest.TestCase):
 
     def tearDown(self):
         self.ecriture.assert_not_called()
+
+    def test_piece_explicite_sans_repli_sur_derniere_piece_ou_echo(self):
+        profil = dict(PROFIL, piece_explicite=True, zones_alexa=["Salon", "Cuisine"])
+        with patch("commandes_pc.modele_actuel", return_value=True), patch("commandes_pc.executer_voix") as ordre:
+            for piece_echo in (None, "Cuisine"):
+                with self.assertRaisesRegex(pc.Refus, "Précisez"):
+                    pc._commande_dialogue(profil, {"name": "PauseIci"}, piece_echo)
+            self.api.assert_not_called()
+            ordre.assert_not_called()
+            pc._commande_dialogue(profil, {"name": "PauseSalon"}, None)
+            self.assertEqual(ordre.call_args.args[2]["zone"], "Salon")
+
+    def test_attente_seulement_pour_la_lecture_individuelle_et_le_mode_relais(self):
+        profil = dict(PROFIL, zones_alexa=["Salon", "Cuisine"])
+        signal = Mock()
+        with patch("commandes_pc.modele_actuel", return_value=True), patch("commandes_pc.executer_voix"), \
+                patch("modele_pieces.decoder") as decoder:
+            for action, zone, attendu in (("Titre", "Salon", True), ("Album", "Salon", True),
+                                           ("Playlist", "Salon", True), ("Musique", "Salon", True),
+                                           ("Artiste", "Salon", True), ("Pause", "Salon", False),
+                                           ("Transferer", "Salon", False), ("Titre", "*", False)):
+                decoder.return_value = {"action": action, "zone": zone}
+                pc._commande_dialogue(profil, {"name": "Test"}, None, signal)
+                self.assertEqual(self.api.call_args.kwargs, {"lecture_envoyee": signal} if attendu else {})
+            decoder.return_value = {"action": "Album", "zone": "Salon"}
+            pc._commande_dialogue(profil, {"name": "Test"}, None)
+            self.assertEqual(self.api.call_args.kwargs, {})
+            signal.assert_not_called()
+
+    def test_signal_interne_sans_identifiants(self):
+        with patch.object(pc.sys, "stderr") as flux:
+            pc._signaler_lecture(True)
+            pc._signaler_lecture(False)
+        self.assertEqual(flux.buffer.write.call_args_list,
+                         [call(b"STUDIO_LECTURE_1\n"), call(b"STUDIO_LECTURE_0\n")])
+        self.assertEqual(flux.buffer.flush.call_count, 2)
 
     def envoyer(self, nom="PauseSalon", **champs):
         demande = {"skill": PROFIL["skill"], "compte": PROFIL["compte"],

@@ -17,6 +17,7 @@ from test_groupes_pc import profil_groupe, ZONES
 
 ECHO = "a" * 64
 AUTRE = "b" * 64
+SESSION = "d" * 64
 REGLAGES = dict(enchainer=True, mode="attenuation", reprise=True, reduction=60, delai=2, zones=ZONES)
 
 
@@ -66,6 +67,91 @@ class Dialogue(unittest.TestCase):
         avant = self.fichier.read_bytes()
         self.assertFalse(dialogue.observer_echo(self.profil, ECHO))
         self.assertEqual(self.fichier.read_bytes(), avant)
+
+    def test_piece_pour_un_seul_tour_et_sans_exposition_au_bureau(self):
+        self.assertIsNone(dialogue.prendre_piece(self.profil, SESSION, ECHO))
+        self.assertFalse(self.fichier.exists())
+        initial = dialogue.etat_dialogue(self.profil)
+        for categorie in (None, "Titre", "Artiste", "Album", "Playlist"):
+            with self.subTest(categorie=categorie):
+                dialogue.retenir_piece(self.profil, SESSION, ECHO, ZONES[0], categorie)
+                self.assertEqual(dialogue.etat_dialogue(self.profil), initial)
+                self.assertNotIn(SESSION.encode(), self.fichier.read_bytes())
+                self.assertEqual(dialogue.prendre_piece(self.profil, SESSION, ECHO), (ZONES[0], categorie))
+                self.assertIsNone(dialogue.prendre_piece(self.profil, SESSION, ECHO))
+
+    def test_choix_distincts_par_session_echo_et_simulateur(self):
+        autre_session = "e" * 64
+        attentes = [(SESSION, ECHO, ZONES[0], "Titre"), (SESSION, AUTRE, ZONES[1], "Album"),
+                    (autre_session, ECHO, ZONES[1], "Artiste"), (SESSION, None, ZONES[0], None)]
+        for session, appareil, zone, categorie in attentes:
+            dialogue.retenir_piece(self.profil, session, appareil, zone, categorie)
+        self.assertIsNone(dialogue.prendre_piece(self.profil, autre_session, None))
+        self.assertIsNone(dialogue.prendre_piece(self.profil, autre_session, AUTRE))
+        for session, appareil, zone, categorie in reversed(attentes):
+            self.assertEqual(dialogue.prendre_piece(self.profil, session, appareil), (zone, categorie))
+
+    def test_choix_expire_a_45_secondes_et_si_l_horloge_recule(self):
+        for delai, attendu in ((44.9, (ZONES[0], None)), (45, None), (-1, None)):
+            with self.subTest(delai=delai):
+                self.temps.time.return_value = 10_000
+                dialogue.retenir_piece(self.profil, SESSION, None, ZONES[0])
+                self.temps.time.return_value += delai
+                self.assertEqual(dialogue.prendre_piece(self.profil, SESSION, None), attendu)
+                self.temps.time.return_value = 10_001
+                self.assertIsNone(dialogue.prendre_piece(self.profil, SESSION, None))
+
+    def test_choix_bornes_remplacement_et_prise_concurrente(self):
+        for numero in range(dialogue._MAX_ATTENTES + 1):
+            dialogue.retenir_piece(self.profil, f"{numero:064x}", ECHO, ZONES[0])
+        self.assertIsNone(dialogue.prendre_piece(self.profil, "0" * 64, ECHO))
+        derniere = f"{dialogue._MAX_ATTENTES:064x}"
+        dialogue.retenir_piece(self.profil, derniere, ECHO, ZONES[1], "Album")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resultats = list(pool.map(lambda s: dialogue.prendre_piece(self.profil, s, ECHO), [derniere] * 2))
+        self.assertCountEqual(resultats, [(ZONES[1], "Album"), None])
+
+    def test_choix_refuse_sans_session_valide_piece_synchronisee_ou_categorie_connue(self):
+        for session, appareil in ((None, ECHO), ("d"*63, ECHO), (SESSION, "g"*64), (SESSION, {})):
+            with self.subTest(session=session, appareil=appareil):
+                with self.assertRaises(Refus):
+                    dialogue.retenir_piece(self.profil, session, appareil, ZONES[0])
+                with self.assertRaises(Refus):
+                    dialogue.prendre_piece(self.profil, session, appareil)
+        self.profil["zones_alexa"] = [ZONES[0]]
+        for zone, categorie in ((ZONES[1], None), ("*", None), ("Inconnue", "Titre"),
+                                (ZONES[0], "Musique"), (ZONES[0], "Pause"), (ZONES[0], [])):
+            with self.subTest(zone=zone, categorie=categorie), self.assertRaises(Refus):
+                dialogue.retenir_piece(self.profil, SESSION, ECHO, zone, categorie)
+        self.assertFalse(self.fichier.exists())
+
+    def test_choix_isole_du_foyer_et_des_comptes(self):
+        dialogue.retenir_piece(self.profil, SESSION, ECHO, ZONES[0])
+        for cle in ("serveur", "skill", "qobuz", "compte", "acces_ma"):
+            initial = self.profil[cle]
+            self.profil[cle] = {"compte": "autre"} if cle == "acces_ma" else "autre"
+            with self.subTest(cle=cle):
+                self.assertIsNone(dialogue.prendre_piece(self.profil, SESSION, ECHO))
+            self.profil[cle] = initial
+        self.assertEqual(dialogue.prendre_piece(self.profil, SESSION, ECHO), (ZONES[0], None))
+
+    def test_choix_consomme_meme_si_piece_ou_modele_a_change(self):
+        initial = deepcopy(self.profil)
+        for champ in ("modele", "zones", "lecteur", "suppression"):
+            with self.subTest(champ=champ):
+                dialogue.retenir_piece(self.profil, SESSION, ECHO, ZONES[0])
+                if champ == "modele":
+                    self.profil["modele_alexa"]["empreinte"] = "autre-modele"
+                elif champ == "zones":
+                    self.profil["zones_alexa"] = [ZONES[1]]
+                elif champ == "lecteur":
+                    self.profil["pieces"][ZONES[0]]["cle"] = "f"*64
+                else:
+                    del self.profil["pieces"][ZONES[0]]
+                with self.assertRaises(Refus):
+                    dialogue.prendre_piece(self.profil, SESSION, ECHO)
+                self.profil = deepcopy(initial)
+                self.assertIsNone(dialogue.prendre_piece(self.profil, SESSION, ECHO))
 
     def test_preferences_avant_connexion_et_liaison_definitive_aux_comptes(self):
         compte = self.profil.pop("compte")

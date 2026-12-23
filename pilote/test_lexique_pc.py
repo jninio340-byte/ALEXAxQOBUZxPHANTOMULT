@@ -155,7 +155,7 @@ class Lexique(unittest.TestCase):
                     self.assertEqual(texte.count("{recherche}"), 1)
                     self.assertEqual(champs, {"recherche"})
         actions = {decoder(i, ["Salon", "Cuisine"])["action"] for _, i in phrases(["Salon", "Cuisine"])}
-        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | {"Transferer"})
+        self.assertEqual(actions, set(RECHERCHES) | set(COMMANDES) | {"Transferer", "Choisir"})
 
     def test_guide_affiche_des_phrases_du_modele(self):
         self.assertEqual(exemples_commandes([]), [])

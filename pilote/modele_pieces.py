@@ -21,6 +21,7 @@ _COLLECTIVES = ("Titre", "Artiste", "Album", "Playlist", "Musique", "Pause", "Ar
 _TOUT = ("partout", "dans toutes les pièces", "dans toute la maison")
 _INCONNUE = "Cette pièce n’est pas synchronisée avec Alexa. Précisez une pièce du foyer."
 _INVALIDE = "La commande est ambiguë. Précisez l’action et une seule pièce."
+QUESTION_MUSIQUE = "Que voulez-vous écouter ?"
 _UNITES = ("zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
            "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize")
 
@@ -174,6 +175,16 @@ def _ajouter(sorties, expressions, nom, echantillons):
     sorties.append(intention)
 
 
+def dialogue_musical():
+    """Une réponse libre peut se limiter au nom d'un titre ou d'un artiste."""
+    cle = "Elicit.Slot.StudioMaison.Recherche"
+    champ = dict(name="recherche", type="AMAZON.SearchQuery", confirmationRequired=False,
+                 elicitationRequired=True, prompts=dict(elicitation=cle))
+    intention = dict(name="MusiqueIci", confirmationRequired=False, prompts={}, slots=[champ])
+    return dict(dialog=dict(delegationStrategy="SKILL_RESPONSE", intents=[intention]),
+                prompts=[dict(id=cle, variations=[dict(type="PlainText", value=QUESTION_MUSIQUE)])])
+
+
 def generer(zones, raccourcis=None):
     """Créer le modèle fr-FR de cette installation, sans modifier fr-FR.json."""
     pieces = _zones(zones)
@@ -193,13 +204,31 @@ def generer(zones, raccourcis=None):
                      (s for lieu, _ in lieux for s in recherches(action, lieu)))
 
     paires = list(dict.fromkeys(_partages(zones)))
+    lieux = list(dict.fromkeys(["{zone}", "au {zone}", "dans le {zone}", "dans la {zone}",
+                               "sur {zone}", "sur le {zone}", "sur l {zone}", "pour {zone}",
+                               "pour le {zone}", "dans la pièce {zone}"] + [lieu for lieu, _ in paires]))
+    _ajouter(sorties, expressions, "ChoisirPiece",
+             [*lieux, "pièce {zone}", "le {zone}", "la {zone}", "l {zone}", "{zone} s'il te plaît",
+              "je choisis {zone}", "choisis {zone}", "je voudrais {zone}"] +
+             [f"{verbe} {lieu}" for lieu in lieux if lieu != "{zone}"
+              for verbe in ("joue", "mets la musique", "de la musique")])
     for action in COMMANDES:
         if action != "Pause":
             _ajouter(sorties, expressions, action + "Piece",
                      (s for lieu, origine in paires for s in variantes(action, lieu, origine)))
         _ajouter(sorties, expressions, action + "Ici", variantes(action, "", ""))
     for action in RECHERCHES:
-        _ajouter(sorties, expressions, action + "Ici", recherches(action, ""))
+        phrases = list(recherches(action, ""))
+        if action in ("Titre", "Artiste", "Album", "Playlist"):
+            phrases += [f"{amorce} {{recherche}}" for amorce in RECHERCHES[action]
+                        if amorce not in ("du", "de")]
+            phrases.append(action.lower() + " {recherche}")
+        _ajouter(sorties, expressions, action + "Ici", phrases)
+        if action == "Musique":
+            # Le champ seul est autorisé comme réponse à une question, jamais
+            # comme exemple global qui concurrencerait pause, volume ou arrêt.
+            sorties[-1]["slots"][0]["samples"] = ["{recherche}", "joue {recherche}", "mets {recherche}"]
+    modele["interactionModel"].update(dialogue_musical())
     for action in _COLLECTIVES:
         _ajouter(sorties, expressions, action + "Partout",
                  (s for lieu in _TOUT for s in (recherches(action, lieu) if action in RECHERCHES
@@ -305,6 +334,15 @@ def _media(action, texte, zone, zones):
     texte = unicodedata.normalize("NFC", texte).replace("’", "'")
     # Alexa peut séparer l’apostrophe dans « d' attente » ou « l' entrée ».
     texte = re.sub(r"\s*'\s*", "'", texte)
+    if action == "Musique":
+        # « Joue au bureau » peut aussi arriver en recherche avec « au bureau »
+        # comme unique valeur. Ce n'est jamais un titre à transmettre à Qobuz.
+        for piece in zones:
+            lieux = [_oral(piece), *(lieu for lieu, _ in _lieux(piece))]
+            if _sans_accents(texte) in map(_sans_accents, lieux):
+                if zone and zone != piece:
+                    raise Refus(_INVALIDE)
+                return "Choisir", "", piece
     if action == "Ajouter":
         texte = _sans_file(texte)
     texte, zone = _separer_recherche(texte, zone, zones, action != "Musique")
@@ -314,7 +352,10 @@ def _media(action, texte, zone, zones):
         # L’AMAZON.SearchQuery de « joue … » peut englober le type de
         # recherche. Respecter ce choix avant la recherche titre/artiste.
         for categorie in ("Titre", "Artiste", "Album", "Playlist"):
-            amorce = next((p for p in RECHERCHES[categorie] if texte.lower().startswith(p + " ")), None)
+            debuts = (*RECHERCHES[categorie], categorie.lower())
+            if texte.lower() in debuts:
+                return "Choisir", categorie, zone
+            amorce = next((p for p in debuts if texte.lower().startswith(p + " ")), None)
             if amorce:
                 action, texte = categorie, texte[len(amorce) + 1:]
                 break
@@ -324,6 +365,30 @@ def _media(action, texte, zone, zones):
     if not texte or len(texte) > 120:
         raise Refus("Précisez le titre, l’artiste, l’album ou la playlist.")
     return action, texte, zone
+
+
+def suite_musicale(intention, zones):
+    """Interpréter une réponse libre seulement après le choix d'une pièce."""
+    if intention.get("name") != "MusiqueIci":
+        return decoder(intention, zones)
+    expression = _champs(intention, {"recherche"})["recherche"]
+    expression = re.sub(r"\s*['’]\s*", "'", expression)
+    # Certaines réponses au champ libre comprennent aussi le verbe.
+    texte = re.sub(r"^(?:je voudrais écouter|je veux écouter|écoute|joue|mets|lance|jouer|mettre|lancer) +",
+                   "", expression, flags=re.I)
+    cle = _sans_accents(texte)
+    if cle in ("annuler", "annule", "stop", "arrete", "quitte", "non", "rien", "laisse tomber"):
+        return dict(action="AnnulerChoix", zone=None, valeur="", destination=None)
+    if cle in ("joue", "mets", "lance", "jouer", "musique", "la musique", "de la musique",
+               "un titre", "un artiste", "un album", "une playlist", "euh", "oui", "s'il te plait"):
+        categorie = {"un titre": "Titre", "un artiste": "Artiste", "un album": "Album",
+                     "une playlist": "Playlist"}.get(cle, "")
+        return dict(action="Choisir", zone=None, valeur=categorie, destination=None)
+    for action in ("Pause", "Reprendre", "Arreter", "Info", "Suivant", "Precedent"):
+        if any(_sans_accents(" ".join(s.split())) == _sans_accents(expression)
+               for s in variantes(action, "", "")):
+            return decoder(dict(name=action + "Ici"), zones)
+    return decoder(dict(name="MusiqueIci", slots={"recherche": {"value": texte}}), zones)
 
 
 def decoder(intention, zones):
@@ -350,7 +415,7 @@ def decoder(intention, zones):
         zone = "*"
     elif nom.endswith("Piece"):
         action = nom[:-5]
-        if action not in COMMANDES and action != "Transferer":
+        if action not in COMMANDES and action not in ("Transferer", "Choisir"):
             raise Refus(_INVALIDE)
         attendus.add("zone")
     else:

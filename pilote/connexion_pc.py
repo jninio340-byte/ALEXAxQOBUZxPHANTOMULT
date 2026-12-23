@@ -58,10 +58,11 @@ def adresse_privee(adresse):
 
 
 class MusicAssistant:
-    def __init__(self, adresse, jeton=None, delai=6):
+    def __init__(self, adresse, jeton=None, delai=6, *, lecture_envoyee=None):
         self.adresse = adresse_privee(adresse)
         self.jeton = jeton
         self.fin = time.monotonic() + delai
+        self.lecture_envoyee = lecture_envoyee
 
     def verifier_serveur(self, attendu=None):
         # Détecter une réattribution DHCP avant le premier envoi du jeton.
@@ -80,32 +81,82 @@ class MusicAssistant:
             connexion.close()
 
     def __call__(self, commande, **args):
-        reste = self.fin - time.monotonic()
+        debut = time.monotonic()
+        reste = self.fin - debut
+        recherche = commande == "music/search"
+        lecture = commande == "player_queues/play_media" and args.get("option") == "replace"
+        suivre = self.lecture_envoyee is not None and (recherche or lecture)
         if reste < 0.15:
+            if suivre:
+                raise ErreurPC("La préparation a pris trop de temps. Aucune lecture envoyée.")
             raise ErreurPC("Délai dépassé. Vérifiez le lecteur avant de répéter.")
         entetes = {"Content-Type": "application/json"}
         if self.jeton:
             entetes["Authorization"] = "Bearer " + self.jeton
         corps = json.dumps({"message_id": secrets.token_hex(8), "command": commande, "args": args})
         connexion = HTTPConnection(self.adresse, 8095, timeout=reste)
+        etape, bilan = "envoi", "refus"
         try:
             connexion.request("POST", "/api", corps, entetes)
+            etape = "attente"
+            if lecture and suivre:
+                # Aucun délai supplémentaire pour décider ou envoyer un ordre.
+                # Seule la réponse à cet unique POST peut dépasser les 6 secondes.
+                self.lecture_envoyee()
+                if connexion.sock is not None:
+                    connexion.sock.settimeout(max(0.15, self.fin + 10 - time.monotonic()))
             reponse = connexion.getresponse()
             if reponse.status in (401, 403):
                 raise ErreurPC("Autorisez à nouveau Music Assistant sur ce PC.")
             if not 200 <= reponse.status < 300:
                 raise ErreurPC(f"Music Assistant a refusé la commande (HTTP {reponse.status}).")
+            etape = "reception"
             data = reponse.read(4 * 1024 * 1024 + 1)
             if len(data) > 4 * 1024 * 1024:
                 raise ErreurPC("Réponse trop longue de Music Assistant.")
+            etape = "decodage"
             objet = json.loads(data) if data else None
             if isinstance(objet, dict) and objet.get("error_code"):
                 raise ErreurPC("La commande a échoué dans Music Assistant.")
+            bilan = "ok"
             return objet
-        except (HTTPException, OSError, ValueError):
-            raise ErreurPC("Vérifiez la VM et la connexion de Music Assistant.") from None
+        except TimeoutError:
+            bilan = "delai"
+            if recherche:
+                raise ErreurPC("La recherche Qobuz a pris trop de temps.") from None
+            if lecture and etape != "envoi":
+                raise ErreurPC("Lecture envoyée mais pas encore confirmée. Vérifiez le lecteur avant de répéter.") from None
+            raise ErreurPC("Music Assistant tarde à répondre. Vérifiez le lecteur avant de répéter.") from None
+        except ValueError:
+            bilan = "reponse_invalide"
+            raise ErreurPC("Réponse illisible de Music Assistant. Vérifiez le lecteur avant de répéter.") from None
+        except (HTTPException, OSError):
+            bilan = "connexion"
+            if lecture and etape != "envoi":
+                raise ErreurPC("Connexion interrompue après envoi. Vérifiez la lecture avant de répéter.") from None
+            raise ErreurPC("La connexion à Music Assistant a été interrompue.") from None
         finally:
             connexion.close()
+            if suivre:
+                _diagnostic_lecture("recherche" if recherche else "lecture", etape, bilan, debut)
+
+
+def _diagnostic_lecture(operation, etape, bilan, debut):
+    """Dernier incident local seulement. Aucun argument, titre, identifiant ou contenu réseau."""
+    duree = round((time.monotonic() - debut) * 1000)
+    if bilan == "ok" and duree < 4000:
+        return
+    try:
+        fichier = dossier_pc() / "delai-lecture.json"
+        temporaire = fichier.with_suffix("." + secrets.token_hex(8) + ".part")
+        try:
+            temporaire.write_text(json.dumps(dict(operation=operation, etape=etape,
+                                                   bilan=bilan, duree_ms=duree)), encoding="ascii")
+            temporaire.replace(fichier)
+        finally:
+            temporaire.unlink(missing_ok=True)
+    except (OSError, ErreurPC):
+        pass  # Ne jamais faire échouer une commande à cause du diagnostic.
 
 
 class _Blob(ctypes.Structure):

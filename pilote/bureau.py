@@ -205,6 +205,7 @@ def etat(adresse="", piece="Salon", *, groupe=None, detecter=False):
                         routage=bool(actif and resultat["etat"] == "connecté" and profil.get("temporaire")))
         resultat.update(profil=True, adresse=adresse_privee(profil["adresse"]),
                         skill=profil["skill"] if SKILL.fullmatch(profil["skill"]) else "",
+                        transfert_en_cours=profil.get("transfert_en_cours") is True,
                         natif=bool(natif), sortie=_texte(natif.get("sortie")))
         resultat["modele_actuel"] = modele_actuel(profil) and not resultat["alexa_desactivee"]
         if resultat["modele_actuel"]:

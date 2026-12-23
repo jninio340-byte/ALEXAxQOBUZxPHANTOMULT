@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import threading
@@ -16,10 +17,10 @@ from connexion_pc import (ErreurPC, MusicAssistant, autoriser, charger_profil,
                           dossier_pc, enregistrer_profil, node_pc, runtime_alexa)
 from console_pc import associer, associer_apres_liaison, changer_service, restaurer, sonde_en_cours
 from controle_pc import commande_pc
-from dialogue_pc import contexte_dialogue, lier_dialogue, observer_echo
+from dialogue_pc import contexte_dialogue, lier_dialogue, observer_echo, prendre_piece, retenir_piece
 from interruption_pc import ouvrir, prolonger, terminer, annuler as priorite_utilisateur
-from lambda_function import NAMES, Refus
-from modele_pieces import exemple, resoudre, zones_actives
+from lambda_function import MEDIA, NAMES, Refus
+from modele_pieces import QUESTION_MUSIQUE, exemple, resoudre, zones_actives
 from tunnel_pc import PORT_RELAIS, environnement, tunnel_fixe
 from pieces_pc import commande_pieces
 
@@ -63,30 +64,65 @@ def _ouvrir_dialogue(profil, session, appareil, reglages, piece_echo):
     return repondre(texte, ouvert=True, relance=not reglages["enchainer"])
 
 
-def _commande_dialogue(profil, intention, piece_echo):
+def _demander_musique(profil, session, appareil, zone, categorie=None):
+    if not session or not zone or zone == "*":
+        raise Refus("Précisez la pièce et ce que vous voulez écouter.")
+    retenir_piece(profil, session, appareil, zone, categorie)
+    question = {"Titre": "Quel titre ?", "Artiste": "Quel artiste ?",
+                "Album": "Quel album ?", "Playlist": "Quelle playlist ?"}.get(categorie, QUESTION_MUSIQUE)
+    resultat = repondre(f"{zone}. {question}", ouvert=True, relance=False)
+    resultat["response"]["directives"] = [{
+        "type": "Dialog.ElicitSlot", "slotToElicit": "recherche",
+        "updatedIntent": {"name": "MusiqueIci", "confirmationStatus": "NONE",
+                          "slots": {"recherche": {"name": "recherche", "confirmationStatus": "NONE"}}}
+    }]
+    return resultat
+
+
+def _commande_dialogue(profil, intention, piece_echo, lecture_envoyee=None, *,
+                       session=None, appareil=None, attente=None):
     from commandes_pc import executer_voix, modele_actuel
-    from modele_pieces import decoder
+    from modele_pieces import decoder, suite_musicale
     if not modele_actuel(profil):
         raise Refus("Vérifiez les pièces du foyer dans Commandes Alexa.")
     if intention["name"].startswith("Raccourci"):
         from raccourcis_pc import decoder_raccourci
         ordre = decoder_raccourci(intention, profil)
+    elif attente:
+        if intention["name"] == "MusiqueIci" and not intention.get("slots"):
+            return _demander_musique(profil, session, appareil, *attente)
+        ordre = suite_musicale(intention, profil["zones_alexa"])
+        if ordre["action"] == "AnnulerChoix":
+            return "D’accord."
+        if ordre["zone"] is None:
+            ordre["zone"] = attente[0]
+            if ordre["action"] == "Musique" and attente[1]:
+                ordre["action"] = attente[1]
     else:
         # Décoder d’abord le modèle publié. Une pièce disparue ne doit
         # jamais devenir implicite ou viser une autre pièce du foyer.
         ordre = decoder(intention, profil["zones_alexa"])
+    if ordre["action"] == "Choisir":
+        return _demander_musique(profil, session, appareil, ordre["zone"], ordre.get("valeur") or None)
+    if ordre["zone"] is None and profil.get("piece_explicite"):
+        raise Refus("Précisez le nom de la pièce.")
     if ordre["zone"] is None and piece_echo is not None:
         if not piece_echo:
             raise Refus("Réassociez cet Echo dans Conversation ou nommez la pièce.")
         ordre["zone"] = piece_echo
     if ordre["action"] == "AnnulerMinuterie":
         return executer_voix(None, profil, ordre)
-    service = MusicAssistant(profil["adresse"], profil["jeton"])
+    options = {}
+    if (lecture_envoyee is not None and ordre["action"] in (*MEDIA, "Musique")
+            and ordre["zone"] != "*"):
+        # Une diffusion « partout » doit conserver son bilan par pièce.
+        options["lecture_envoyee"] = lecture_envoyee
+    service = MusicAssistant(profil["adresse"], profil["jeton"], **options)
     service.verifier_serveur(profil["serveur"])
     return executer_voix(service, profil, ordre)
 
 
-def traiter(demande):
+def traiter(demande, *, signaler_lecture=None):
     session = None
     enchainer = False
 
@@ -108,11 +144,18 @@ def traiter(demande):
         if compte != profil.get("compte"):
             return repondre("Ce compte Alexa n’est pas associé à ce PC.")
         session = _reference(demande, "session")
+        appareil = _reference(demande, "appareil")
+        attente = None
+        if session and profil.get("modele_alexa"):
+            # Consommer le choix avant toute exécution, même en cas d'abandon,
+            # de nouvelle session, de pièce corrigée ou de commande refusée.
+            attente = prendre_piece(profil, session, appareil)
+            if demande.get("debut"):
+                attente = None
         if demande.get("type") == "SessionEndedRequest":
             if session:
                 terminer(profil, session)
             return {"version": "1.0", "response": {}}
-        appareil = _reference(demande, "appareil")
         reglages, piece_echo = contexte_dialogue(profil, appareil) if session else (None, None)
         enchainer = bool(reglages and reglages["enchainer"])
         if demande.get("type") == "LaunchRequest":
@@ -126,9 +169,16 @@ def traiter(demande):
         if session:
             prolonger(profil, session)
         if not isinstance(nom, str) or nom.startswith("AMAZON."):
+            if attente:
+                return _demander_musique(profil, session, appareil, *attente)
+            if enchainer:
+                return repondre("Dans quelle pièce ?", ouvert=True, relance=False)
             return repondre(_accueil(profil), ouvert=True, relance=not enchainer)
         if (profil.get("modele_alexa") or {}).get("version") in ("1.3", "1.4"):
-            return retour(_commande_dialogue(profil, intention, piece_echo))
+            signal = (lambda: signaler_lecture(enchainer)) if signaler_lecture is not None else None
+            resultat = _commande_dialogue(profil, intention, piece_echo, signal, session=session,
+                                          appareil=appareil, attente=attente)
+            return resultat if isinstance(resultat, dict) else retour(resultat)
         # Le nom d’intention compilé détermine la pièce. Aucun champ de la
         # demande entrante ne peut désigner directement une sortie ou un groupe.
         if "pieces" in profil or "modele_alexa" in profil:
@@ -275,8 +325,12 @@ def verifier_route(url, marqueur=None, pont=None):
     # Une sonde sans signature doit atteindre le relais et y être rejetée.
     demande = Request(url, data=b"{}", headers={"Content-Type": "application/json"})
     precedent = None
-    for _ in range(45):
+    # Une adresse temporaire peut rester absente du DNS plus de 90 secondes.
+    # La remplacer aussitôt relancerait la propagation depuis le début.
+    temporaire = re.match(r"^https://[a-z0-9-]+\.trycloudflare\.com/alexa/", url)
+    for essai in range(150):
         _verifier_arret()
+        attente_dns = False
         if pont is not None and pont.poll() is not None:
             raise ErreurPC("Le tunnel fixe s’est arrêté. Vérifiez le jeton Cloudflare.")
         try:
@@ -289,10 +343,13 @@ def verifier_route(url, marqueur=None, pont=None):
             diagnostic = f"HTTP {erreur.code}"
         except (URLError, TimeoutError) as exc:
             raison = getattr(exc, "reason", exc)
+            attente_dns = temporaire and isinstance(raison, socket.gaierror)
             diagnostic = f"{type(raison).__name__} {getattr(raison, 'errno', '')}"
         if diagnostic != precedent:
             print("Attente du tunnel.", diagnostic, flush=True)
             precedent = diagnostic
+        if essai >= 44 and not attente_dns:
+            break
         time.sleep(2)
     raise ErreurPC("La route HTTPS du relais ne répond pas.")
 
@@ -411,6 +468,12 @@ def session(profil, duree, rattacher, supervision=None):
             restaurer(profil)
 
 
+def _signaler_lecture(enchainer):
+    # Canal privé vers le relais local. stdout reste réservé à la réponse finale.
+    sys.stderr.buffer.write(b"STUDIO_LECTURE_1\n" if enchainer else b"STUDIO_LECTURE_0\n")
+    sys.stderr.buffer.flush()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -424,7 +487,7 @@ def main():
     parser.add_argument("--bureau", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.requete:
-        print(json.dumps(traiter(json.loads(sys.stdin.buffer.read(32768)))))
+        print(json.dumps(traiter(json.loads(sys.stdin.buffer.read(32768)), signaler_lecture=_signaler_lecture)))
         return
     if options.minutes is not None and not 1 <= options.minutes <= 240:
         parser.error("Durée attendue de 1 à 240 minutes.")

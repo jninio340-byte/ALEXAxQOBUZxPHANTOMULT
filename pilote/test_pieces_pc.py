@@ -61,6 +61,131 @@ class Pieces(unittest.TestCase):
         self.assertNotIn("fictif", json.dumps(donnees))
         self.sortie.assert_called_once_with(NATIF)
 
+    def test_maximum_20_reserve_a_une_enceinte_sans_changer_le_plafond_initial(self):
+        autorise = dict(PROFIL, sortie_20=self.un)
+        fiches = inventaire(self.liste, autorise)["enceintes"]
+        self.assertEqual({f["cle"]: f["maximum"] for f in fiches}, {"pc": 5, self.un: 20, self.deux: 15})
+        initial = configurer_pieces(self.liste, autorise, [dict(cle=self.un, zone="Salon")])
+        self.assertEqual(resume_pieces(initial)[0]["plafond"], 5)
+        for plafond in range(1, 21):
+            with self.subTest(plafond=plafond):
+                profil = configurer_pieces(self.liste, initial, [choix(self.un, plafond)])
+                self.assertEqual(resume_pieces(profil)[0]["plafond"], plafond)
+        for plafond in (0, 21, True, "20"):
+            with self.subTest(plafond=plafond), self.assertRaises(Refus):
+                configurer_pieces(self.liste, autorise, [choix(self.un, plafond)])
+
+    def test_volume_20_uniquement_sur_la_sortie_autorisee_et_reglee_a_20(self):
+        profil = configurer_pieces(self.liste, dict(PROFIL, sortie_20=self.un),
+                                   [choix(self.un, 20), choix(self.deux, 15, "Cuisine")])
+        api = Mock(side_effect=[UN, None])
+        commande_piece(api, profil, intention("VolumeSalon", "20"))
+        self.assertEqual(api.call_args_list,
+                         [lire(UN), call("players/cmd/volume_set", player_id=UN["player_id"], volume_level=20)])
+        reduit = configurer_pieces(self.liste, profil, [choix(self.un, 5)])
+        revoque = profil.copy()
+        del revoque["sortie_20"]
+        for foyer, zone, niveau in ((profil, "Salon", 21), (profil, "Cuisine", 16),
+                                    (reduit, "Salon", 20), (revoque, "Salon", 20)):
+            with self.subTest(zone=zone, niveau=niveau):
+                api = Mock()
+                with self.assertRaises(Refus):
+                    commande_piece(api, foyer, intention("Volume" + zone, str(niveau)))
+                api.assert_not_called()
+
+    def test_une_requete_ne_peut_ni_accorder_ni_deplacer_le_maximum_20(self):
+        for foyer, cle, maximum in ((PROFIL, self.un, 15), (dict(PROFIL, sortie_20=self.un), self.deux, 15),
+                                    (dict(AVEC_PC, sortie_20=self.un), "pc", 5),
+                                    (dict(AVEC_PC, sortie_20="pc"), "pc", 5)):
+            with self.subTest(autorisation=foyer.get("sortie_20"), cle=cle):
+                fiches = inventaire(self.liste, foyer)["enceintes"]
+                self.assertEqual(next(f["maximum"] for f in fiches if f["cle"] == cle), maximum)
+                with self.assertRaises(Refus):
+                    configurer_pieces(self.liste, foyer, [dict(choix(cle, maximum + 1), sortie_20=cle)])
+                profil = configurer_pieces(self.liste, foyer, [dict(choix(cle, maximum), sortie_20=cle)])
+                self.assertEqual(profil.get("sortie_20"), foyer.get("sortie_20"))
+                demande = dict(intention("VolumeSalon", "20"), sortie_20=cle, plafond=20)
+                api = Mock()
+                with self.assertRaises(Refus):
+                    commande_piece(api, profil, demande)
+                api.assert_not_called()
+
+    def test_maximum_20_non_transposable_a_un_autre_serveur(self):
+        autorise = dict(PROFIL, sortie_20=self.un)
+        autre = dict(autorise, serveur="autre-serveur-fictif")
+        fiche = inventaire(self.liste, autre)["enceintes"][1]
+        self.assertNotEqual(fiche["cle"], self.un)
+        self.assertEqual(fiche["maximum"], 15)
+        for cle in (self.un, fiche["cle"]):
+            with self.subTest(cle=cle), self.assertRaises(Refus):
+                configurer_pieces(self.liste, autre, [choix(cle, 20)])
+        profil = configurer_pieces(self.liste, autorise, [choix(self.un, 20)])
+        api = Mock(return_value=UN)
+        with self.assertRaises(Refus):
+            commande_piece(api, dict(profil, serveur=autre["serveur"]), intention("VolumeSalon", "20"))
+        self.assertEqual(api.call_args_list, [lire(UN)])
+
+    def test_maximum_100_par_sortie_sans_hausse_du_plafond_initial(self):
+        for cles, attendus in (([self.un], [5, 100, 15]), (["pc", self.deux], [100, 15, 100]),
+                               ([self.un, self.deux, "pc"], [100, 100, 100])):
+            with self.subTest(cles=cles):
+                foyer = dict(AVEC_PC, sorties_100=cles)
+                fiches = inventaire(self.liste, foyer)["enceintes"]
+                self.assertEqual([f["maximum"] for f in fiches], attendus)
+                pieces = [dict(zone=zone, cle=cle) for zone, cle in
+                          (("Salon", self.un), ("Cuisine", self.deux), ("Bureau", "pc"))]
+                profil = configurer_pieces(self.liste, foyer, pieces)
+                self.assertEqual([p["plafond"] for p in resume_pieces(profil)], [5, 5, 5])
+
+    def test_reglage_et_commande_jusqua_100_sur_chaque_sortie_autorisee(self):
+        foyer = dict(AVEC_PC, sorties_100=[self.un, self.deux, "pc"])
+        zones = [("Salon", self.un, UN), ("Cuisine", self.deux, DEUX), ("Bureau", "pc", ACTIF)]
+        for plafond in (1, 37, 99, 100):
+            profil = configurer_pieces(self.liste, foyer, [choix(c, plafond, z) for z, c, _ in zones])
+            for zone, cle, joueur in zones:
+                with self.subTest(plafond=plafond, cle=cle):
+                    api = Mock(side_effect=[joueur, None])
+                    commande_pieces(api, profil, intention("VolumeSalon", str(plafond)), [zone])
+                    self.assertEqual(api.call_args_list, [lire(joueur), call("players/cmd/volume_set",
+                                     player_id=joueur["player_id"], volume_level=plafond)])
+                    api = Mock()
+                    with self.assertRaises(Refus):
+                        commande_pieces(api, profil, intention("VolumeSalon", str(plafond + 1)), [zone])
+                    api.assert_not_called()
+        for cle in foyer["sorties_100"]:
+            for plafond in (0, 101, True, "100", 100.0):
+                with self.subTest(cle=cle, plafond=plafond), self.assertRaises(Refus):
+                    configurer_pieces(self.liste, foyer, [choix(cle, plafond)])
+
+    def test_sorties_100_ne_peuvent_pas_etre_ajoutees_par_une_requete(self):
+        foyer = dict(AVEC_PC, sorties_100=[self.un])
+        for cle, maximum in (("pc", 5), (self.deux, 15)):
+            with self.subTest(cle=cle):
+                with self.assertRaises(Refus):
+                    configurer_pieces(self.liste, foyer, [dict(choix(cle, 100), sorties_100=[cle])])
+                profil = configurer_pieces(self.liste, foyer, [dict(choix(cle, maximum), sorties_100=[cle])])
+                self.assertEqual(profil["sorties_100"], [self.un])
+                api = Mock()
+                demande = dict(intention("VolumeSalon", "100"), sorties_100=[cle], plafond=100)
+                with self.assertRaises(Refus):
+                    commande_piece(api, profil, demande)
+                api.assert_not_called()
+        with self.assertRaises(Refus):
+            configurer_pieces(self.liste, dict(PROFIL, sorties_100=["pc"]), [choix("pc", 100)])
+
+    def test_sorties_100_mal_formees_ou_revoquees_ne_permettent_pas_de_commande(self):
+        for cle in (self.un, "pc"):
+            autorise = dict(AVEC_PC, sorties_100=[cle])
+            profil = configurer_pieces(self.liste, autorise, [choix(cle, 100)])
+            for champ in (None, True, cle, {cle: True}, [], [None], [[cle]], [self.deux]):
+                with self.subTest(cle=cle, champ=champ):
+                    with self.assertRaises(Refus):
+                        configurer_pieces(self.liste, dict(AVEC_PC, sorties_100=champ), [choix(cle, 100)])
+                    api = Mock()
+                    with self.assertRaises(Refus):
+                        commande_piece(api, dict(profil, sorties_100=champ), intention("VolumeSalon", "100"))
+                    api.assert_not_called()
+
     def test_pc_non_associe_ou_au_repos_et_profil_sans_lecteur_web(self):
         self.assertFalse(inventaire(self.liste, PROFIL)["enceintes"][0]["disponible"])
         with self.assertRaises(Refus):

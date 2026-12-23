@@ -47,6 +47,28 @@ def _texte(texte):
     return "".join(c for c in unicodedata.normalize("NFD", texte.casefold()) if c.isalnum())
 
 
+def _service_musique(service):
+    """Partager les recherches de titre et d’artiste uniquement pendant cet ordre libre."""
+    recherches = []
+
+    def appel(commande, **params):
+        limite = params.get("limit")
+        if commande != "music/search" or type(limite) is not int or not 1 <= limite <= 8:
+            return service(commande, **params)
+        # Comparer tous les critères, dont l’instance, le genre et le texte.
+        # resultats_qobuz borne à nouveau la liste et vérifie chaque URI.
+        requete = dict(params, limit=8)
+        for precedente, reponse in recherches:
+            if requete == precedente:
+                return reponse
+        reponse = service(commande, **params)
+        if limite == 8:
+            recherches.append((params, reponse))
+        return reponse
+
+    return appel
+
+
 def _musique(service, profil, valeur):
     # Des noms comme « Get Lucky » existent à la fois comme titre et comme artiste.
     # Une demande avec « du » ou « l'artiste » a déjà été classée comme Artiste.
@@ -91,6 +113,7 @@ def executer_voix(service, profil, demande):
         raise Refus("Cette pièce n’est pas synchronisée avec Alexa.")
     selection = None
     if operation == "Musique":
+        service = _service_musique(service)
         operation, selection = _musique(service, profil, valeur)
     if operation == "Transferer":
         cible = demande.get("destination")

@@ -18,6 +18,7 @@ _LIBELLES = {
     "RepeterFile": "Répéter la file", "FinRepetition": "Fin de la répétition", "Muet": "Sourdine",
     "Son": "Rétablir le son", "Info": "Titre en cours", "Favori": "Favori", "Ajouter": "Ajout à la file",
     "Minuterie": "Arrêt différé", "AnnulerMinuterie": "Annuler la minuterie", "Transferer": "Transfert",
+    "Choisir": "Choix de la pièce",
 }
 _SLOTS = ("recherche", "niveau", "minutes", "zone", "destination")
 _SYNCHRO = "Synchronisez les pièces dans Commandes Alexa avec cette version de Studio Maison."
@@ -35,7 +36,7 @@ class Cas:
 
 
 def _cas(zones, raccourcis=()):
-    """Rejouer les confusions précédentes, puis vérifier le nom de chaque autre pièce."""
+    """Vérifier les commandes, les raccourcis et chaque nom de pièce prononcé seul."""
     zone = zones[0]
     formes = list(voix._formulations(zone))
     lieu, origine = formes[1] if len(formes) > 1 else formes[0]
@@ -63,6 +64,9 @@ def _cas(zones, raccourcis=()):
     cas.extend(Cas(voix.exemple(z), "Titre", z, "get lucky") for z in zones[1:])
     cas.extend(Cas(r["phrase"], r["action"], r["zone"], r["valeur"].casefold(),
                    raccourci=nom_intention(r)) for r in sorted(raccourcis, key=nom_intention))
+    for zone in zones:
+        nom = voix._oral(zone)
+        cas.append(Cas(nom, "Choisir", zone, alternative=f"pour {nom}"))
     return cas
 
 

@@ -57,6 +57,80 @@ class Conversation(unittest.TestCase):
         self.assertTrue(resultat["ok"])
         return resultat["conversation"]
 
+    def dire(self, nom, **slots):
+        return self.envoyer("IntentRequest", nom, {k: {"value": v} for k, v in slots.items()})
+
+    def test_piece_seule_puis_une_seule_commande_musicale(self):
+        self.profil["piece_explicite"] = True
+        self.regler(enchainer=True, mode="aucun")
+        with patch.object(commandes_pc, "executer_voix", return_value="Lecture demandée.") as ordre:
+            for texte, action, valeur in (("La Bohème", "Musique", "La Bohème"),
+                                          ("joue le titre Nuages", "Titre", "Nuages"),
+                                          ("l’artiste Daft Punk", "Artiste", "Daft Punk"),
+                                          ("album Horizons", "Album", "Horizons"),
+                                          ("ma playlist Jazz", "Playlist", "Jazz")):
+                with self.subTest(texte=texte):
+                    ordre.reset_mock()
+                    self.api.reset_mock()
+                    question = self.dire("ChoisirPiece", zone="séjour")
+                    self.assertFalse(question["shouldEndSession"])
+                    self.assertIn("Séjour", question["outputSpeech"]["text"])
+                    self.assertEqual(question["directives"][0]["type"], "Dialog.ElicitSlot")
+                    self.assertEqual(question["directives"][0]["updatedIntent"]["name"], "MusiqueIci")
+                    self.assertNotIn("Get Lucky", str(question))
+                    self.api.verifier_serveur.assert_not_called()
+                    ordre.assert_not_called()
+                    self.dire("MusiqueIci", recherche=texte)
+                    self.assertEqual(ordre.call_args.args[2], dict(action=action, valeur=valeur,
+                                                                 zone="Séjour", destination=None))
+                    self.assertIn("Précisez", self.dire("PauseIci")["outputSpeech"]["text"])
+                    self.assertEqual(ordre.call_count, 1)
+
+    def test_changement_de_piece_et_precisions_sans_ordre_vide(self):
+        self.profil["piece_explicite"] = True
+        self.regler(enchainer=True, mode="aucun")
+        with patch.object(commandes_pc, "executer_voix", return_value="Demande reçue.") as ordre:
+            self.dire("MusiqueIci", recherche="au séjour")
+            self.dire("MusiqueIci", recherche="Terrasse")
+            self.dire("AMAZON.FallbackIntent")
+            question = self.dire("MusiqueIci", recherche="l'artiste")
+            self.assertIn("Terrasse. Quel artiste", question["outputSpeech"]["text"])
+            self.dire("MusiqueIci")
+            self.api.verifier_serveur.assert_not_called()
+            ordre.assert_not_called()
+            self.dire("MusiqueIci", recherche="Daft Punk")
+            self.assertEqual(ordre.call_args.args[2], dict(action="Artiste", valeur="Daft Punk",
+                                                         zone="Terrasse", destination=None))
+            self.dire("ChoisirPiece", zone="terrasse")
+            self.dire("ArreterPiece", zone="séjour")
+            self.assertEqual(ordre.call_args.args[2]["zone"], "Séjour")
+
+    def test_annulation_et_fin_de_session_oublient_le_choix(self):
+        self.profil["piece_explicite"] = True
+        self.regler(enchainer=True, mode="aucun")
+        for evenement in ("SessionEndedRequest", "LaunchRequest", "AMAZON.StopIntent",
+                          "AMAZON.CancelIntent", "annule"):
+            self.dire("ChoisirPiece", zone="terrasse")
+            if evenement.endswith("Request"):
+                self.envoyer(evenement)
+            elif evenement == "annule":
+                self.dire("MusiqueIci", recherche=evenement)
+            else:
+                self.dire(evenement)
+            self.assertIn("Précisez", self.dire("TitreIci", recherche="Nuages")["outputSpeech"]["text"])
+        self.api.verifier_serveur.assert_not_called()
+        self.priorite.assert_not_called()
+
+    def test_piece_seule_puis_pause_sans_lecture_parasite(self):
+        self.regler(enchainer=False)
+        self.profil["piece_explicite"] = True
+        self.assertFalse(self.dire("ChoisirPiece", zone="terrasse")["shouldEndSession"])
+        self.api.side_effect = [DEUX, None]
+        reponse = self.dire("MusiqueIci", recherche="pause")
+        self.assertTrue(reponse["shouldEndSession"])
+        self.assertEqual(self.api.call_args.args, ("player_queues/pause",))
+        self.assertEqual(self.api.call_args.kwargs["queue_id"], DEUX["player_id"])
+
     def test_sonde_ou_utilisateur_invalide_sans_interruption_ni_enrolement(self):
         self.regler(mode="pause")
         bureau.executer(dict(action="detecter_echo"))

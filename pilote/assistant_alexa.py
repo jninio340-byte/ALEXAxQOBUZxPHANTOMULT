@@ -10,7 +10,7 @@ import time
 from connexion_pc import ErreurPC, dossier_pc, enregistrer_profil
 from console_pc import PROFIL_ASK, ask, manifeste
 from lambda_function import Refus
-from modele_pieces import MODELE, generer
+from modele_pieces import MODELE, dialogue_musical, generer
 from pieces_pc import resume_pieces
 from raccourcis_pc import selectionner
 
@@ -69,8 +69,13 @@ def _normaliser(modele):
     langue = modele["languageModel"]
     if (set(modele) - {"languageModel", "dialog", "prompts"}
             or set(langue) - {"invocationName", "intents", "types", "modelConfiguration"}
-            or modele.get("dialog") or modele.get("prompts") or langue.get("modelConfiguration")):
+            or langue.get("modelConfiguration")):
         return None
+    dialogue = None
+    if modele.get("dialog") or modele.get("prompts"):
+        dialogue = dialogue_musical()
+        if any(modele.get(cle) != valeur for cle, valeur in dialogue.items()):
+            return None
     types = langue.get("types") or []
     valeurs = []
     if types:
@@ -96,11 +101,16 @@ def _normaliser(modele):
             raise ValueError("Intention en double.")
         champs = []
         for champ in intention.get("slots") or []:
-            champs.append({k: v for k, v in champ.items() if not (k == "samples" and v == [])})
+            normalise = {k: v for k, v in champ.items() if not (k == "samples" and v == [])}
+            if "samples" in normalise:
+                normalise["samples"] = sorted(normalise["samples"])
+            champs.append(normalise)
         noms[nom] = (sorted(intention.get("samples") or []), sorted(champs, key=lambda c: c["name"]))
     # Les modèles 1.2 sans type personnalisé conservent leur ancienne empreinte.
     base = langue["invocationName"], noms
-    return (*base, sorted(valeurs)) if valeurs else base
+    if valeurs:
+        base = (*base, sorted(valeurs))
+    return (*base, dialogue) if dialogue else base
 
 
 def _vierge(modele):
@@ -176,7 +186,7 @@ def _statut_compilation(skill):
     return version.get("lastUpdateRequest", {}).get("status") or ""
 
 
-def _confirmer_compilation(skill, local, essai, statut=None):
+def _confirmer_compilation(skill, local, essai, statut=None, *, deja_associe=False):
     limite = time.monotonic() + 90
     while True:
         if statut is None:
@@ -187,6 +197,18 @@ def _confirmer_compilation(skill, local, essai, statut=None):
         if (statut == "SUCCEEDED" or (not statut and _essai_modele(skill, essai))) and _modele_distant(skill)[0] == local:
             if not _service_initial(skill):
                 return reponse("La destination a changé. Activation annulée.", ok=False, skill=skill)
+            if deja_associe:
+                # Ne pas réclamer une nouvelle activation pour un brouillon déjà
+                # actif. La lecture doit être confirmée par le compte Amazon.
+                try:
+                    etat = ask(skill, "get-skill-enablement-status", "--full-response")
+                except ErreurPC as exc:
+                    if getattr(exc, "status_code", None) != 404:
+                        raise
+                else:
+                    if etat.get("statusCode") in (200, 204):
+                        return reponse("Modèle français compilé et tests déjà actifs.", skill=skill)
+                    return reponse("Vérifiez le mode Development dans Test.", ok=False, skill=skill)
             try:
                 ask(skill, "set-skill-enablement", "--full-response")
             except ErreurPC as exc:
@@ -282,7 +304,8 @@ def synchroniser(profil, zones):
         # Une phrase sans slot du modèle de ce foyer convient aussi en l’absence de cuisine.
         intention = next(i for i in modele["interactionModel"]["languageModel"]["intents"]
                          if i["name"].startswith("Pause"))
-        confirmation = _confirmer_compilation(skill, local, (intention["samples"][0], intention["name"]), statut)
+        confirmation = _confirmer_compilation(skill, local, (intention["samples"][0], intention["name"]), statut,
+                                               deja_associe=bool(profil.get("compte") and profil.get("modele_alexa")))
         if not confirmation["ok"]:
             return echec(confirmation["message"])
         preuve = dict(skill=skill, serveur=profil["serveur"], empreinte=_empreinte(local),

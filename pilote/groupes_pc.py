@@ -6,7 +6,7 @@ de ses membres ni commande de volume collectif ne passe par ce module.
 from connexion_pc import ErreurPC
 from controle_pc import commande_lecteur
 from lambda_function import NAMES, Refus, VOLUME
-from pieces_pc import (_affectations, _cible, _domaine, _identite, _valide,
+from pieces_pc import (_affectations, _cible, _domaine, _identite, _maximum, _valide,
                        _verifier_file, _volume, verifier_joueur)
 
 
@@ -166,4 +166,4 @@ def commande_groupe(service, profil, intention, zones, selection=None):
 
     return commande_lecteur(service, gid, profil["qobuz"], intention, plafond,
                             lire=lire, lieu=f"sur la file commune de {len(zones)} pièces",
-                            selection=selection)
+                            selection=selection, maximum=max(_maximum(profil, p["cle"]) for _, p in membres.values()))

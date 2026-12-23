@@ -23,6 +23,25 @@ def intentions(zones):
 
 
 class TestModele(unittest.TestCase):
+    def test_question_de_suite_et_empreinte_du_dialogue(self):
+        modele = generer(["Salon", "Bureau"])["interactionModel"]
+        normalise = app._normaliser(modele)
+        self.assertIsNotNone(normalise)
+        choix = next(i for i in modele["languageModel"]["intents"] if i["name"] == "ChoisirPiece")
+        self.assertTrue({"{zone}", "au {zone}", "joue au {zone}"}.issubset(choix["samples"]))
+        self.assertEqual(decoder({"name":"ChoisirPiece", "slots":{"zone":{"value":"bureau"}}},
+                                 ["Bureau"])["action"], "Choisir")
+        for valeur in ("", "maison", "ici", "partout"):
+            with self.assertRaises(Refus):
+                decoder({"name":"ChoisirPiece", "slots":{"zone":{"value":valeur}}}, ["Bureau"])
+        self.assertNotEqual(normalise, app._normaliser({"languageModel": modele["languageModel"]}))
+        copie = deepcopy(modele)
+        copie["prompts"][0]["variations"][0]["value"] = "Question personnalisée"
+        self.assertIsNone(app._normaliser(copie))
+        copie = deepcopy(modele)
+        copie["dialog"]["delegationStrategy"] = "ALWAYS"
+        self.assertIsNone(app._normaliser(copie))
+
     def test_exemples_du_bureau_dans_les_phrases_du_modele(self):
         zones = ["Salon", "Cuisine", "Bureau", "Entrée", "Chambre 2", "Terrasse", "Atelier",
                  "La mezzanine", "Lecture", "Salle à manger", "Séjour", "Les combles"]
@@ -81,7 +100,10 @@ class TestModele(unittest.TestCase):
                 self.assertNotRegex(phrase, r"\d")
                 if "{recherche}" in phrase:
                     self.assertTrue(phrase.endswith(" {recherche}"))
-                    self.assertEqual(i["slots"], [{"name": "recherche", "type": "AMAZON.SearchQuery"}])
+                    attendu = {"name": "recherche", "type": "AMAZON.SearchQuery"}
+                    if i["name"] == "MusiqueIci":
+                        attendu["samples"] = ["{recherche}", "joue {recherche}", "mets {recherche}"]
+                    self.assertEqual(i["slots"], [attendu])
         self.assertEqual(app._normaliser(generer(zones)["interactionModel"]),
                          app._normaliser(generer(zones[::-1])["interactionModel"]))
         with self.assertRaisesRegex(Refus, "20 pièces"):
@@ -185,6 +207,16 @@ class TestSynchronisation(unittest.TestCase):
         self.compilation = None
         self.assertTrue(app.synchroniser(self.profil, self.zones)["ok"])
         self.assertIn("profile-nlu", [c.args[1] for c in self.ask.call_args_list])
+
+    def test_brouillon_associe_deja_actif_sans_reactivation(self):
+        self.assertTrue(app.synchroniser(self.profil, self.zones)["ok"])
+        self.profil["compte"] = "compte-fictif"
+        self.ask.reset_mock()
+        self.assertTrue(app.synchroniser(self.profil, self.zones)["ok"])
+        actions = [c.args[1] for c in self.ask.call_args_list]
+        self.assertIn("get-skill-enablement-status", actions)
+        self.assertNotIn("set-skill-enablement", actions)
+        self.assertNotIn("set-interaction-model", actions)
 
     def test_pas_de_modification_sans_preuve_et_sans_etag(self):
         for distant in (dict(MODELE, prompts=[{}]), dict(MODELE, extension={"user": 1}),
