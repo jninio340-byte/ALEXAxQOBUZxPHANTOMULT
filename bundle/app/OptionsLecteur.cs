@@ -31,7 +31,10 @@ namespace StudioMaison
                 if(valeur==zone||Piece(valeur)==null){
                     Afficher("Choisissez une autre pièce pour poursuivre la lecture.",true);return;
                 }
-                if(!Confirmer("Transférer la file de « "+zone+" » vers « "+valeur+" » ? La lecture quittera la pièce de départ. La destination doit être allumée, au repos et sa file vide."))return;
+                string effet=etat.Oui("transfert_en_cours")
+                    ?"La file de destination sera remplacée, même si un titre y joue déjà."
+                    :"La file de destination sera remplacée si le lecteur est au repos ou en pause.";
+                if(!Confirmer("Transférer la file de « "+zone+" » vers « "+valeur+" » ? La lecture quittera la pièce de départ. "+effet))return;
             }
             // Une actualisation du foyer peut se produire pendant une confirmation.
             if(!SelectionIndividuelle()||affectations!=affectationsAffichees||zone!=pieceActive||
@@ -142,7 +145,7 @@ namespace StudioMaison
                 annuler.IsEnabled=reste>0;
                 bool possible=destination.Items.Count>1&&actif&&etat.Lire("lecture")=="playing";
                 destination.IsEnabled=possible;
-                aide.Text=destination.Items.Count<2?"Ajoutez une autre pièce.":possible?"Vers une pièce libre, file vide.":"Lancez un titre pour le transférer.";
+                aide.Text=destination.Items.Count<2?"Ajoutez une autre pièce.":possible?"Remplace la file de destination.":"Lancez un titre pour le transférer.";
                 ValiderDestination();
             };
             return carte;

@@ -62,7 +62,7 @@ namespace StudioMaison
                 entete=LignePiece.ColonnesPiece(T("Nom de la pièce",13,Gris,600),T("Lecteur",13,Gris,600),T("Plafond",13,Gris,600));
                 var edition=Boite(P(Duo(T("Lecteur par pièce",19,Encre,650),ajouter),
                     Trou(0,10),entete,vide,table,Trou(0,7),app.Commandes(importer,annuler),
-                    Aide("Plafond initial de 5 %. Choisissez de 1 à 5 % pour le PC et de 1 à 15 % pour une enceinte réseau."),
+                    Aide("Choisissez un plafond pour chaque pièce, jusqu’à 100 % pour les sorties autorisées. Un nouveau lecteur démarre avec un plafond de 5 %. Ce réglage ne change pas le volume actuel."),
                     Filet(),Duo(conseil,enregistrer)));
                 Page=P(haut,Trou(0,15),edition,indisponibles,Trou(0,12),app.Commandes(alexa,
                     Lien("Lecteur Qobuz",()=>app.Aller(1),"note"),Lien("Continuer vers Démarrage",()=>app.Etape(5),"arrow")));
@@ -319,7 +319,10 @@ namespace StudioMaison
             private void ChangerPlafond(int valeur){
                 maj=true;
                 bool actif=Choix?.Oui("disponible")==true;
-                int maximum=Cle=="pc"?5:15;
+                int maximum=(int)(Choix?.Nombre("maximum",Cle=="pc"?5:15)??5);
+                if(!actif && Cle==initial.Lire("cle"))
+                    maximum=Math.Max(maximum,(int)initial.Nombre("plafond",5));
+                maximum=Math.Max(1,Math.Min(100,maximum));
                 plafond.IsEnabled=actif;
                 plafond.Opacity=actif?1:0.6;
                 plafond.ItemsSource=Cle!=""?Enumerable.Range(1,maximum).Select(i=>i+" %").ToArray():new[]{"—"};

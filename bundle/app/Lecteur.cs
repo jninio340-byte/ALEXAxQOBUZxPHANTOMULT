@@ -20,8 +20,7 @@ namespace StudioMaison
         }
         private int Plafond() {
             int n=(int)etat.Nombre("plafond",5);
-            var p=Piece(pieceActive);
-            return Math.Max(1,Math.Min(p==null||p.Lire("cle")=="pc"?5:15,n));
+            return Math.Max(1,Math.Min(100,n));
         }
         private string Sortie() {
             string s=etat.Lire("sortie");
