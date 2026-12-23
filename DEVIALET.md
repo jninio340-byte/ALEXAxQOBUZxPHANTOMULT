@@ -25,7 +25,7 @@ Si une pièce inattendue joue, si le niveau augmente brusquement ou si le volume
 
 1. Après l’association du serveur, arrêtez le relais dans **Réglages** s’il fonctionne. Ouvrez **Pièces**. La liste des lecteurs se renouvelle toutes les 15 secondes. Utilisez **Actualiser les lecteurs** pour relancer la recherche immédiatement. En cas d’indisponibilité, vérifiez dans MA le protocole, l’appairage et le contrôle du volume.
 2. Créez les pièces avec **Ajouter une pièce** ou [reprenez leurs noms dans Home Assistant](BUREAU.md#importer-les-pièces-de-home-assistant). Choisissez la paire 108 dB au **Salon** et la 98 dB en **Cuisine**. Réglez séparément les [plafonds](BUREAU.md#réglages-disponibles), puis cliquez sur **Enregistrer les pièces**. Le plafond proposé est de 5 % par pièce, réglable de 1 à 15 % sur une enceinte réseau. L’enregistrement ne baisse pas le volume en cours.
-3. Sélectionnez les deux pièces dans [**Commandes Alexa**](BUREAU.md#commandes-alexa) et confirmez la synchronisation. Un modèle 1.3 ou 1.4 déjà synchronisé pour ces mêmes pièces et raccourcis reste utilisable. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Vérifiez les écarts avant de relancer le relais et d’effectuer les [vérifications finales](BUREAU.md#vérifications-finales). Dans **Lecteur Qobuz**, essayez chaque pièce séparément. Vérifiez que l’autre pièce reste silencieuse.
+3. Sélectionnez les deux pièces dans [**Commandes Alexa**](BUREAU.md#commandes-alexa) et confirmez la synchronisation, même pour des pièces existantes, afin d’activer le dialogue en deux temps. Lancez [**Tester les phrases**](BUREAU.md#tester-la-reconnaissance). Vérifiez les écarts avant de relancer le relais et d’effectuer les [vérifications finales](BUREAU.md#vérifications-finales). Dans **Lecteur Qobuz**, essayez chaque pièce séparément. Vérifiez que l’autre pièce reste silencieuse.
 4. Depuis la [console Alexa](ALEXA-PC.md), ouvrez la skill puis essayez « Joue au salon le titre Get Lucky de Daft Punk ». Arrêtez la lecture au salon avant de tester « Joue dans la cuisine le titre Get Lucky de Daft Punk ». Répétez ensuite au microphone de l’Echo et notez séparément les résultats.
 
 ## Vérifier les commandes de lecture
@@ -51,10 +51,10 @@ Revenez aux réglages souhaités pour le foyer. Pour les essais de transfert, la
 
 ## Transférer la file avec Studio Maison
 
-1. Préparez deux lecteurs allumés, indépendants et sous leurs plafonds. Dans MA, vérifiez que la cuisine est au repos et que sa file est vide. Avant de vider une file, conservez les titres que vous souhaitez garder.
+1. Préparez deux lecteurs allumés, indépendants et sous leurs plafonds. Placez dans la cuisine une file de test qui peut être remplacée. Laissez-la au repos ou en pause. Si le profil autorise le remplacement en cours de lecture, vérifiez aussi ce cas séparément.
 2. Lancez un album Qobuz au salon. Notez le titre, la position et la piste suivante. Dans **Lecteur Qobuz**, sélectionnez uniquement le salon et utilisez **Options de lecture** pour transférer la file vers la cuisine. Évitez les commandes simultanées depuis d’autres appareils.
 3. Vérifiez que le salon se tait et que la cuisine reprend la bonne file à son propre niveau. Notez toute interruption ou reprise au début. Si le résultat est incertain, contrôlez d’abord les deux lecteurs dans MA.
-4. Après avoir vérifié que la destination est bien libre, essayez le retour à la voix dans la console, puis séparément avec l’Echo. Pour revenir au salon, dites « transfère la musique de la cuisine vers le salon ». Ce transfert déplace la file de la pièce de départ. La diffusion simultanée se teste séparément.
+4. Essayez le retour à la voix dans la console, puis séparément avec l’Echo. Pour revenir au salon, dites « transfère la musique de la cuisine vers le salon ». Ce transfert déplace la file de la pièce de départ. La diffusion simultanée se teste séparément.
 
 ## Vérifier la diffusion simultanée
 

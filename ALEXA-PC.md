@@ -2,7 +2,7 @@
 
 **Avec [Studio Maison 1.5 pour Windows](BUREAU.md)**, suivez **Installation**. L’EXE fournit les composants du relais et utilise la seule source Qobuz disponible dans Music Assistant. Saisissez votre mot de passe Qobuz uniquement dans Music Assistant. L’association du serveur dans l’EXE ne requiert pas de lecteur Web.
 
-**Après la mise à jour**, démarrez le relais depuis la version 1.5. Un modèle 1.3 ou 1.4 déjà synchronisé reste utilisable si les pièces vocales et leurs raccourcis sont inchangés. Pour un nouveau foyer, une version antérieure à la 1.3 ou une modification des noms ou des raccourcis, [synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté, puis relancez-le. Avec l’ancien modèle de la 1.2, « coupe le son au salon » pouvait être compris comme une hausse du volume et « stop au salon » comme une reprise.
+**Après la mise à jour**, arrêtez le relais, [synchronisez la sélection](BUREAU.md#commandes-alexa) et testez les phrases avant de le relancer. Cette étape active le dialogue en deux temps même si les pièces et les raccourcis sont inchangés. Un modèle 1.3 ou 1.4 antérieur conserve ses anciennes commandes, mais peut interpréter un nom de pièce seul comme un arrêt.
 
 | Choix dans l’EXE | Fonctionnement du relais |
 | --- | --- |
@@ -56,9 +56,17 @@ Si **Enchaîner les commandes** est désactivé, la conversation se termine apr�
 | Cuisine, si configurée | demande à studio maison de jouer dans la cuisine le titre get lucky daft punk |
 | Arrêt en cuisine | demande à studio maison d’arrêter la musique dans la cuisine |
 
-**« Stop » seul ferme le dialogue.** Pour arrêter la musique, nommez la pièce. Le relais refuse de démarrer la lecture si le volume est inconnu ou dépasse le plafond de la pièce. Le [plafond](BUREAU.md#réglages-disponibles) est initialement de **5 %**, réglable de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Il agit sur les commandes du lecteur émises par le projet. Vérifiez séparément le niveau de Windows, de l’amplificateur et de l’enceinte.
+**« Stop » seul ferme le dialogue.** Pour arrêter la musique, nommez la pièce. Le relais refuse de démarrer la lecture si le volume est inconnu ou dépasse le plafond de la pièce. Le [plafond](BUREAU.md#réglages-disponibles) démarre à **5 %**. Sans autorisation supplémentaire dans le profil local, le maximum est de 5 % sur le PC et de 15 % sur une enceinte réseau. Le profil peut autoriser un plafond plus élevé pour des sorties précises. Vérifiez séparément le niveau de Windows, de l’amplificateur et de l’enceinte.
 
 ## Parler à Studio Maison
+
+**Pour parler en deux temps**, ouvrez Studio Maison et dites seulement « Bureau ». Attendez « Bureau. Que voulez-vous écouter ? » puis répondez « Charles Aznavour », « Joue La Bohème » ou « L’album La Bohème ». Pour préciser la catégorie en plusieurs étapes, dites « L’artiste », attendez la question et donnez son nom. « Annule » abandonne le choix. Une phrase complète avec sa pièce fonctionne toujours.
+
+Le choix ne déclenche ni arrêt ni nouvelle lecture. Il est réservé à la prochaine réponse de cette session sur le même Echo. Il expire à la fermeture du dialogue ou au plus tard après 45 secondes sans réponse. Alexa contrôle sa durée d’écoute, qui peut être plus courte. Si l’anneau s’éteint, rouvrez la skill et redonnez la pièce. Le réglage de baisse temporaire du son à l’ouverture reste indépendant.
+
+**Si le démarrage de la musique prend du temps**, Alexa peut dire « Demande de lecture envoyée. Je n’ai pas encore la confirmation. » Attendez une quinzaine de secondes et vérifiez la pièce avant de répéter. Le relais n’envoie cet avis qu’après l’envoi de la commande de lecture individuelle à Music Assistant. Il poursuit alors l’attente de la réponse du serveur. Il ne rejoue pas la commande et ne prononce pas de deuxième réponse.
+
+Seul le dernier incident ou appel lent de recherche ou de lecture suivi par ce mécanisme est conservé sur le PC, dans `%LOCALAPPDATA%\StudioMaison\Alexa\pc\delai-lecture.json`. Il contient l’opération générique, l’étape, la durée et le résultat. Aucun nom de pièce, titre, texte dicté ou identifiant n’y figure.
 
 **Pour enchaîner des demandes**, activez **Conversation → Enchaîner les commandes → Enregistrer les réglages**. Dites « Alexa, Studio Maison », attendez l’accueil, puis « quel est le titre en cours au salon ». Tant que l’Echo écoute encore, dites par exemple « titre suivant ». Vous n’avez pas besoin de répéter le nom de la skill entre ces deux demandes. Alexa [laisse le micro ouvert quelques secondes](https://developer.amazon.com/en-US/docs/alexa/custom-skills/manage-skill-session-and-session-attributes.html). Après un silence prolongé, [rouvrez la skill](https://developer.amazon.com/en-US/docs/alexa/custom-skills/understanding-how-users-invoke-custom-skills.html) ou dites « Alexa, dis à Studio Maison de mettre la musique en pause au salon ».
 
@@ -97,7 +105,7 @@ Ouvrez **Commandes Alexa → Voir les exemples** pour retrouver les phrases du f
 | « Ajoute au salon le titre Get Lucky » | Ajout du titre à la file sans remplacer la lecture. |
 | « Ajoute ce titre aux favoris au salon » | Ajout du titre courant aux favoris de Music Assistant. Selon vos réglages, cette action peut aussi modifier votre bibliothèque Qobuz. |
 | « Arrête la musique dans dix minutes au salon » ou « annule la minuterie au salon » | Programmation ou annulation d’un arrêt pour cette pièce. |
-| « Transfère la musique du salon vers la cuisine » | Déplacement de la file Qobuz vers le lecteur libre de la cuisine. Le salon se tait. |
+| « Transfère la musique du salon vers la cuisine » | La file Qobuz du salon remplace celle de la cuisine. Le salon se tait. |
 | « Joue partout le titre Get Lucky » | Diffusion dans toutes les pièces vocales, indépendamment des cases sélectionnées dans le lecteur de l’EXE. |
 
 **Pièce implicite.** La pièce nommée dans la demande est prioritaire. Sans nom de pièce, « titre suivant » utilise la pièce de l’Echo associé. Depuis un Echo non associé, le relais reprend la dernière pièce vocale commandée avec succès ou la seule pièce vocale disponible. Après un transfert, la pièce mémorisée est celle d’arrivée. Une demande collective ne change pas cette mémoire. En cas de doute, nommez la pièce.
@@ -106,7 +114,7 @@ Ouvrez **Commandes Alexa → Voir les exemples** pour retrouver les phrases du f
 
 **Minuterie.** Demandez de 1 à 180 minutes pendant la lecture de Qobuz. Laissez le PC allumé et le relais automatique en marche. À l’échéance, le relais revérifie le lecteur et la provenance de la file. Un changement de source, de pièce ou un arrêt du PC peut empêcher l’arrêt programmé. La minuterie de lecture ne limite pas la durée de la connexion Alexa.
 
-**Transfert.** Les deux lecteurs doivent être distincts, allumés, indépendants et sous leurs plafonds. Le départ doit lire une file de titres Qobuz vérifiables. La destination doit être au repos avec une **file vide**. Une simple pause ne suffit pas. Si nécessaire, conservez vos titres avant de vider la file de destination dans Music Assistant. Évitez les commandes simultanées depuis un autre appareil. Contrôlez les deux lecteurs avant de répéter une demande dont le résultat est incertain.
+**Transfert.** Les deux lecteurs doivent être distincts, allumés, indépendants et sous leurs plafonds. Le départ doit lire une file de titres Qobuz vérifiables. Le transfert natif de Music Assistant remplace l’ancienne file de destination au repos ou en pause. Dans un profil local où `transfert_en_cours` vaut `true`, la demande explicite de transfert remplace aussi une lecture en cours. La commande ne vide aucune file au préalable. Évitez les commandes simultanées depuis un autre appareil. Contrôlez les deux lecteurs avant de répéter une demande dont le résultat est incertain.
 
 **Diffusion simultanée.** « Partout » désigne toutes les pièces vocales, même si une seule est configurée. Pour plusieurs pièces, le relais utilise le groupe permanent compatible correspondant exactement à ces pièces, ou démarre des lectures indépendantes en l’absence de groupe. Les appareils et le compte Qobuz peuvent limiter la diffusion ou la synchronisation. Le lecteur Windows permet de sélectionner un sous-ensemble à la demande. Réglez le volume pièce par pièce. Consultez le [guide de diffusion](BUREAU.md#diffusion-dans-plusieurs-pièces) pour préparer un groupe à membres fixes.
 

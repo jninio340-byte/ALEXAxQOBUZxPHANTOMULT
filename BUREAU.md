@@ -50,7 +50,7 @@ Comparez la valeur de **Hash** à la première chaîne du [fichier d’empreinte
 
 1. Dans la copie qui gère actuellement Alexa, arrêtez le relais et attendez son arrêt. Si vous passez des scripts du dépôt à l’EXE, désactivez aussi le démarrage automatique de la copie source. Ne lancez jamais deux relais pour la même skill.
 2. Quittez Studio Maison et ouvrez le nouvel EXE depuis votre dossier de téléchargement, hors du dossier d’installation. L’EXE conserve la version précédente lors du remplacement et réutilise le profil Windows. La version 1.5 reprend les pièces, les plafonds, les raccourcis et les préférences de conversation du profil associé. Un ancien profil avec le lecteur du PC seul conserve le salon à 5 %.
-3. Vérifiez les lecteurs dans **Pièces**. Si votre modèle 1.3 ou 1.4 est déjà actif et vos pièces et raccourcis n’ont pas changé, conservez-le. Contrôlez-le dans **Gestion Alexa → Vérifier Alexa**. Synchronisez la sélection dans [Commandes Alexa](#commandes-alexa) si vous venez d’une version antérieure ou si vous ajoutez des pièces ou des raccourcis.
+3. Vérifiez les lecteurs dans **Pièces**. Pour activer le choix de pièce en deux temps, synchronisez la sélection dans [Commandes Alexa](#commandes-alexa) avec le relais arrêté, même si les pièces et raccourcis sont inchangés. Contrôlez le résultat dans **Gestion Alexa → Vérifier Alexa**.
 4. Relancez le relais depuis la version 1.5, vérifiez le démarrage dans **Réglages** et utilisez [Tester les phrases](#tester-la-reconnaissance). Terminez par **Diagnostic → Tester le foyer**.
 
 5. Ouvrez [Conversation](#conversation). Choisissez si Alexa doit attendre une autre commande et si Studio Maison doit suspendre ou atténuer la musique. **Le microphone local reste coupé par défaut.**
@@ -141,7 +141,11 @@ Le PC doit rester allumé, connecté au réseau, avec la session Windows du foye
 
 Vous pouvez créer des pièces sans nombre prédéfini. Chaque pièce nécessite un lecteur distinct. Le PC ne peut servir que dans une pièce. Les noms comportent de 1 à 48 caractères, dont au moins une lettre. Les lettres latines, chiffres, espaces, apostrophes et tirets sont acceptés. Deux noms qui ne diffèrent que par la casse ou les accents ne sont pas distingués.
 
-**Volume** — Le plafond initial est de **5 %**. Vous pouvez choisir de **1 à 5 % sur le PC** et de **1 à 15 % sur une enceinte réseau**. Enregistrer un plafond ne change pas le niveau actuel. La lecture est bloquée si le niveau du lecteur dépasse le plafond ou reste inconnu. Vérifiez aussi le volume Windows et les commandes physiques. Le volume se règle pièce par pièce.
+**Volume** — Le plafond initial est de **5 %**. Cette version locale permet de choisir un plafond de **1 à 100 %** pour chaque sortie autorisée dans le profil. Une autre sortie reste limitée à 5 % sur le PC ou à 15 % sur le réseau, sauf autorisation antérieure à 20 %. L’autorisation du PC ne se transmet pas à une nouvelle sortie audio. Enregistrer un plafond ne change pas le niveau actuel. La lecture est bloquée si le niveau du lecteur dépasse le plafond ou reste inconnu. Vérifiez aussi le volume Windows et les commandes physiques. Le volume se règle pièce par pièce.
+
+Si le profil exige une pièce explicite, précisez la pièce dans chaque demande vocale. Une commande sans lieu entraîne une demande de précision, même après une première commande réussie.
+
+Vous pouvez donner la pièce séparément. Dites « Bureau », attendez la question et répondez « Joue La Bohème » ou « L’artiste Charles Aznavour ». Le nom de la pièce seul ne doit pas interrompre la lecture. La sélection vaut pour la réponse qui suit. Après une mise à jour, resynchronisez les commandes Alexa pour installer ce dialogue dans le brouillon français.
 
 Une paire stéréo doit être reconnue comme un seul lecteur. Les autres lecteurs Sendspin et les appareils sans identité ou volume vérifiables ne sont pas sélectionnables. Une enceinte éteinte peut conserver son affectation inchangée. Un changement d’identité ou une sortie indisponible ne redirige jamais la musique vers une autre pièce.
 
@@ -199,7 +203,7 @@ Cliquez sur **Vérifier Alexa** pour examiner les six points de l’installation
 ## Tester la reconnaissance
 
 1. Dans **Commandes Alexa**, cliquez sur **Tester les phrases**. Le test vérifie que le modèle du foyer correspond à celui compilé par Amazon. Le relais peut rester connecté.
-2. L’application interroge le [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) avec **18 phrases écrites** pour la première pièce, un exemple par autre pièce synchronisée et chaque raccourci synchronisé. Elle compare l’action, la pièce et le paramètre attendus. Les requêtes passent par votre compte développeur. Aucune commande audio n’est envoyée.
+2. L’application interroge le [profileur Amazon](https://developer.amazon.com/en-US/docs/alexa/smapi/utterance-profiler-api.html) avec **18 phrases écrites** pour la première pièce, un exemple par autre pièce synchronisée, chaque raccourci synchronisé et le nom de chaque pièce prononcé seul. Avec trois pièces sans raccourci, cela représente 23 tests. Elle compare l’action, la pièce et le paramètre attendus. Aucune commande audio n’est envoyée.
 3. En cas d’écart, consultez **Voir les écarts** et les variantes proposées. **Interrompre** laisse se terminer la requête en cours. **Voir les exemples** affiche les commandes adaptées au foyer.
 4. Pour un essai réel, ouvrez **Test → Alexa Simulator** dans la console Amazon ou essayez un Echo. Vérifiez le niveau des enceintes avant d’envoyer une commande de lecture.
 
@@ -336,7 +340,7 @@ Dites **« Alexa, Studio Maison »**, puis une des phrases ci-dessous. Avec **En
 | « Ajoute au salon le titre Get Lucky » | Ajoute un titre à la fin de la file sans lancer la lecture. |
 | « Ajoute ce titre à mes favoris au salon » | Ajoute la piste courante aux favoris de Music Assistant. Selon vos réglages, cet ajout peut aussi être synchronisé avec Qobuz. |
 | « Arrête la musique dans dix minutes au salon » | Programme un arrêt. « Annule la minuterie au salon » l’annule. |
-| « Transfère la musique du salon vers la cuisine » | Déplace la file Qobuz du salon vers la cuisine si les deux pièces sont associées et si la destination est libre. |
+| « Transfère la musique du salon vers la cuisine » | Déplace la file Qobuz du salon vers la cuisine et remplace l’ancienne file de la cuisine. |
 | « Joue partout le titre Get Lucky » ou « arrête la musique partout » | Vise les pièces synchronisées avec Alexa. Le réglage du volume reste individuel. |
 
 **Dernière pièce** — Avec une seule pièce vocale, les commandes sans lieu la ciblent. Avec plusieurs pièces et sans Echo associé, indiquez d’abord le nom d’une pièce. Le relais conserve la dernière commande individuelle réussie dans le profil Windows du foyer. Après un transfert, il retient la destination. Si la pièce a été retirée ou réaffectée, précisez de nouveau le nom.
@@ -347,7 +351,7 @@ Dites **« Alexa, Studio Maison »**, puis une des phrases ci-dessous. Avec **En
 
 - **Sourdine** — Sans sourdine native, l’application peut réduire le niveau à zéro si la commande directe du volume est disponible. Rétablissez alors un niveau précis et faible. Aucun ancien volume inconnu n’est restauré.
 - **Minuterie** — Le relais automatique doit rester actif. Programmez de 1 à 180 minutes pendant la lecture de Qobuz. Une nouvelle minuterie remplace la précédente pour cette pièce. À l’échéance, le relais revérifie l’identité, la source et la lecture. Une piste en pause, un groupe ou une autre source ne sont pas arrêtés. Après plus d’une minute d’indisponibilité, l’arrêt expire.
-- **Transfert** — Allumez les deux appareils. La destination doit être au repos, sans groupe et avec une file vide. Vérifiez les deux plafonds et toute la file Qobuz. Music Assistant déplace la file et vide celle de départ. Évitez les commandes simultanées depuis un autre appareil. Les files mixtes, dynamiques ou non vérifiables sont refusées.
+- **Transfert** — Allumez les deux appareils et utilisez des lecteurs indépendants. La musique quitte la pièce de départ. Sa file Qobuz remplace celle de destination, y compris si elle est en pause. Le profil local peut autoriser ce remplacement même pendant une autre lecture. La destination conserve son propre volume. Évitez les commandes simultanées. Le pilote vérifie les deux plafonds et refuse les files de départ mixtes, dynamiques ou non vérifiables.
 
 ## Diffusion dans plusieurs pièces
 
@@ -452,7 +456,7 @@ Les captures montrent un foyer fictif. La version 1.5 a retrouvé une skill exis
 | La lecture est refusée à cause du volume | Vérifiez le volume du lecteur de la pièce dans Music Assistant. Ramenez-le sous le plafond de la pièce avant de réessayer. Baisser uniquement le volume de Windows ne suffit pas. |
 | Une enceinte manque | Vérifiez la liste des lecteurs dans Music Assistant, son protocole, son appairage et son volume. Dégroupez le lecteur et cliquez sur **Actualiser les lecteurs**. |
 | **Tester les phrases** reste grisé | Vérifiez l’association du serveur. Arrêtez le relais et synchronisez la sélection depuis la version 1.3 avant de relancer le relais. |
-| Le transfert est refusé | Vérifiez les deux lecteurs dans Music Assistant. La file de destination doit être vide. Arrêtez la lecture puis videz cette file uniquement si vous souhaitez en retirer le contenu. |
+| Le transfert est refusé | Vérifiez que la source lit des titres Qobuz et que les deux lecteurs sont allumés, indépendants et sans annonce en cours. Si le profil protège une lecture en cours à destination, mettez-la en pause. Aucun vidage manuel de file n’est nécessaire. |
 | Le nom d’une pièce manque dans Alexa | Enregistrez les pièces, arrêtez le relais et vérifiez les cases cochées dans **Commandes Alexa**. Relancez la synchronisation, puis le relais. |
 | Une seule enceinte joue | Vérifiez la sélection, la disponibilité des lecteurs et le nombre de flux autorisés. Essayez la [file commune](#diffusion-dans-plusieurs-pièces) si les enceintes le permettent. |
 | Le tunnel nommé ne se connecte pas | Vérifiez le domaine, la route HTTP locale, le jeton et le port 17831. Le relais ne bascule pas sur une adresse aléatoire en cas d’erreur. |

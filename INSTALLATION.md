@@ -1,8 +1,10 @@
 # Installation du pilote · Echo Dot, Qobuz et Phantom Ultimate
 
+**Version locale personnalisée** — Après la mise à jour, vérifiez dans **Pièces** le plafond de chaque lecteur. Les sorties autorisées dans le profil local peuvent aller jusqu’à 100 %. Si le profil exige une pièce explicite, donnez son nom dans chaque commande vocale. Avant de revenir à la distribution d’origine, ramenez les plafonds à 5 % au plus pour le PC et à 15 % au plus pour les enceintes réseau.
+
 **Pour installer Studio Maison 1.5 dans un nouveau foyer, commencez par le [guide illustré de l’application Windows](BUREAU.md).** L’EXE fournit les outils locaux. Terminez l’accueil de Home Assistant, démarrez Music Assistant et ajoutez une seule source Qobuz disponible. Dans **Installation → Alexa**, autorisez le compte Amazon développeur du foyer puis cliquez sur **Installer la skill**. Vous pouvez associer le serveur sans activer de lecteur Web.
 
-**Pour passer à la version 1.5**, arrêtez le relais et suivez la [mise à jour](BUREAU.md#mise-à-jour). Conservez le modèle 1.3 ou 1.4 si les pièces vocales et leurs raccourcis sont inchangés. Pour un modèle plus ancien, une nouvelle installation ou une modification de pièces vocales ou de raccourcis, [synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté. Relancez ensuite le relais depuis la 1.5.
+**Pour activer le dialogue en deux temps**, arrêtez le relais et suivez la [mise à jour](BUREAU.md#mise-à-jour). [Synchronisez la sélection](BUREAU.md#commandes-alexa) avec le relais arrêté, même pour un foyer déjà configuré en 1.3 ou 1.4. Vérifiez les phrases, notamment le nom de chaque pièce prononcé seul, puis relancez le relais.
 
 | Objectif | Parcours |
 | --- | --- |
@@ -21,7 +23,7 @@
 | Finir l’installation | Vérifiez les [plafonds de volume par pièce](BUREAU.md#réglages-disponibles), choisissez le [tunnel rapide ou nommé](BUREAU.md#tunnel-alexa), puis effectuez les [vérifications finales](BUREAU.md#vérifications-finales). Le bilan est silencieux. Écoutez un morceau dans chaque pièce. |
 | Tester la logique sans matériel | Le [simulateur](#essai-sans-matériel) traite des commandes fictives, y compris les transferts. |
 | Développer depuis les sources | Le [lanceur Windows](#installation-assistée-sur-windows) prépare le serveur et permet un essai dans le navigateur. Vous pouvez ensuite [installer Sendspin et activer le démarrage automatique](ALEXA-PC.md#activer-le-lecteur-autonome). |
-| Transférer une file entre deux pièces | L’EXE et la skill synchronisée peuvent déplacer une file Qobuz en lecture vers un lecteur indépendant, allumé, au repos et sans file en attente. Contrôlez les deux volumes avant l’[essai de transfert](DEVIALET.md#transférer-la-file-avec-studio-maison). |
+| Transférer une file entre deux pièces | L’EXE et la skill synchronisée déplacent la file Qobuz en lecture vers un lecteur indépendant et allumé. L’ancienne file y est remplacée au repos ou en pause, et aussi pendant une lecture si le profil l’autorise. Contrôlez les deux volumes avant l’[essai de transfert](DEVIALET.md#transférer-la-file-avec-studio-maison). |
 
 Le démarrage Windows n’active jamais le micro du PC. L’écoute locale demande votre accord à chaque activation. Elle traite le mot sur le PC et s’arrête lorsque vous réduisez ou fermez la fenêtre. La skill ne reçoit aucun signal universel de réveil de l’Echo. Consultez les [conditions de reprise de la musique](ALEXA-PC.md#pendant-une-interaction).
 
@@ -234,7 +236,8 @@ Après chaque commande la session se ferme. « Alexa, stop » seul peut agir sur
 
 - Le relais vérifie le Skill ID, le jeton du compte, les deux identifiants statiques et le volume annoncé. Une demande de volume absolu au-dessus du plafond est refusée. Les démarrages sont bloqués si le volume est inconnu ou excessif. Un lecteur arrêté qui n’annonce aucun volume peut nécessiter un premier lancement manuel à bas niveau.
 - Le transfert exige une source en lecture et une destination libre. Une zone indiquée comme groupée avec une autre est refusée. Les commandes manuelles externes et les changements simultanés peuvent échapper à ces vérifications. Le plafond de la skill ne constitue pas un limiteur matériel.
-- La confirmation orale indique que la demande a été envoyée. Si Alexa signale un délai dépassé, vérifier le lecteur avant de répéter la commande.
+- Sur le relais Windows, après la mise à jour du dialogue, arrêter le relais et synchroniser les pièces existantes dans **Commandes Alexa** puis relancer le relais. Vérifier les noms seuls dans le test vocal. Pour commander en deux temps, dire « Bureau », attendre la question et donner le titre ou l’artiste.
+- La confirmation orale indique que la demande a été envoyée. Avec le relais Windows, si Alexa attend encore la confirmation du démarrage, attendre une quinzaine de secondes et vérifier le lecteur avant de répéter. Une recherche Qobuz trop longue ne nécessite pas à elle seule de redémarrer la machine virtuelle.
 - Essayer deux titres absents des favoris, deux artistes, deux albums, puis la pause, la reprise, le titre suivant et les deux transferts. Vérifier le refus de volume **uniquement dans les tests simulés**. Répéter les essais de lecture après mise en veille et redémarrage du PC. Ne pas expérimenter un niveau dangereux sur une vraie enceinte.
 - Pour chaque autre foyer, réutiliser seulement les fichiers et les étapes. Utiliser le compte Amazon, les droits Qobuz, le serveur, le nom HTTPS, les entités, l’application et les autorisations propres au foyer. Vérifier qu’une commande de A n’a aucun effet chez B. Pour retirer le pilote, désactiver la skill, révoquer la liaison dans HA, supprimer le déclencheur et fermer l’accès distant devenu inutile.
 - Pour une diffusion à d’autres utilisateurs sans compte développeur, étudier la certification, les règles musicales d’Amazon, les droits Qobuz et la séparation des comptes. Le mode de développement personnel ne fournit pas un service commercial distribué.
